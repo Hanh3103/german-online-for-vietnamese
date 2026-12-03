@@ -1,20 +1,20 @@
-import type { TestDoc, TestFrontendView } from '@tiengduc/api-contracts';
+import type { ExamDoc, ExamFrontendView } from '@tiengduc/api-contracts';
 
-export function toTestFrontendView(test: TestDoc): TestFrontendView & Record<string, unknown> {
+export function toExamFrontendView(exam: ExamDoc): ExamFrontendView & Record<string, unknown> {
   return {
-    id: test.id,
-    ...(test.publicId ? { publicId: test.publicId } : {}),
-    kind: 'test',
-    level: test.level,
-    title: test.title,
-    description: test.description,
-    ...(test.cardNote ? { cardNote: test.cardNote } : {}),
-    skill: test.skill,
-    provider: test.provider,
-    durationMinutes: test.timing.durationMinutes,
-    navigation: test.timing.navigation,
-    itemCount: test.stats.itemCount,
-    maxScore: test.grading.maxScore,
-    ...(test.grading.targetScore !== undefined ? { targetScore: test.grading.targetScore } : {}),
+    id: exam.id,
+    ...(exam.publicId ? { publicId: exam.publicId } : {}),
+    kind: 'exam',
+    level: exam.level,
+    title: exam.title,
+    description: exam.description,
+    ...(exam.cardNote ? { cardNote: exam.cardNote } : {}),
+    skill: exam.skill,
+    provider: exam.provider,
+    durationMinutes: exam.timing.durationMinutes,
+    navigation: exam.timing.navigation,
+    itemCount: exam.stats.itemCount,
+    maxScore: exam.grading.maxScore,
+    ...(exam.grading.targetScore !== undefined ? { targetScore: exam.grading.targetScore } : {}),
   };
 }

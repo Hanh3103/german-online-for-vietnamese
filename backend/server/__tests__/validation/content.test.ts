@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ContentValidationError, validateLessonBundle, validateTestBundle } from '../../validation/content.js';
+import { ContentValidationError, validateLessonBundle, validateExamBundle } from '../../validation/content.js';
 
-const testBundle = () => ({
+const examBundle = () => ({
   catalog: {
     id: 'goethe-b1-lesen-test-1',
-    kind: 'test',
+    kind: 'exam',
     level: 'b1',
     title: 'Lesen test',
     description: { vi: 'Practice' },
@@ -17,13 +17,13 @@ const testBundle = () => ({
     version: 1,
     skill: 'lesen',
     provider: 'goethe',
-    testNumber: 1,
+    examNumber: 1,
     format: 'full-simulation',
     timing: { kind: 'countdown', durationMinutes: 60, allowPause: false, navigation: 'free' },
     grading: { method: 'auto', passingPercentage: 60, targetScore: 1 },
   },
   content: {
-    testId: 'goethe-b1-lesen-test-1',
+    examId: 'goethe-b1-lesen-test-1',
     version: 1,
     parts: [{
       id: 'part-1',
@@ -50,40 +50,40 @@ const testBundle = () => ({
 });
 
 test('derives item counts and maximum score from authored items', () => {
-  const bundle = validateTestBundle(testBundle());
+  const bundle = validateExamBundle(examBundle());
   assert.equal(bundle.catalog.stats.itemCount, 1);
   assert.equal(bundle.catalog.grading.maxScore, 1);
   assert.equal(bundle.catalog.stats.itemTypeCounts['multiple-choice'], 1);
 });
 
 test('rejects published items without answer keys', () => {
-  const input = testBundle();
+  const input = examBundle();
   Reflect.deleteProperty(input.keys.keys, 'q1');
-  assert.throws(() => validateTestBundle(input), ContentValidationError);
+  assert.throws(() => validateExamBundle(input), ContentValidationError);
 });
 
 test('rejects a target above the computed max score', () => {
-  const input = testBundle();
+  const input = examBundle();
   input.catalog.grading.targetScore = 2;
-  assert.throws(() => validateTestBundle(input), /targetScore/);
+  assert.throws(() => validateExamBundle(input), /targetScore/);
 });
 
 test('rejects lesson themes on tests', () => {
-  const bundle = testBundle();
+  const bundle = examBundle();
   const input = {
     ...bundle,
     catalog: { ...bundle.catalog, theme: 'IT' },
   };
-  assert.throws(() => validateTestBundle(input), /only supported for lessons/);
+  assert.throws(() => validateExamBundle(input), /only supported for lessons/);
 });
 
 test('does not accept client-assigned public IDs', () => {
-  const bundle = testBundle();
+  const bundle = examBundle();
   const input = {
     ...bundle,
     catalog: { ...bundle.catalog, publicId: 'T99' },
   };
-  assert.equal(validateTestBundle(input).catalog.publicId, undefined);
+  assert.equal(validateExamBundle(input).catalog.publicId, undefined);
 });
 
 test('requires lessons to be practice-only and validates lesson references', () => {

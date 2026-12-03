@@ -1,8 +1,8 @@
-export type PublicIdEntity = 'user' | 'test' | 'lesson';
+export type PublicIdEntity = 'user' | 'exam' | 'lesson';
 
 const prefixes: Record<PublicIdEntity, string> = {
   user: 'U',
-  test: 'T',
+  exam: 'T',
   lesson: 'L',
 };
 

@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import type { UserStatsDoc } from '../models/content.js';
-import { requireAuth } from '../middleware/requireAuth.js';
-import { currentStreak, dailyGoalStatus } from '../services/streak.js';
-import { db } from '../firebase.js';
-import { ensureUserPublicId } from '../services/publicIds.js';
+import type { UserStatsDoc } from '../../models/content.js';
+import { requireAuth } from '../../middleware/requireAuth.js';
+import { currentStreak, dailyGoalStatus } from '../../services/streak.js';
+import { db } from '../../firebase.js';
+import { ensureUserPublicId } from '../../services/publicIds.js';
 
 export const meRouter = Router();
 meRouter.use(requireAuth);
@@ -30,7 +30,7 @@ meRouter.get('/stats', async (req, res) => {
         qualifiedToday: goal.qualifiedToday,
         atRisk: goal.atRisk,
       },
-      dailyGoal: stats?.dailyGoal ?? { count: 1, countsFrom: ['test', 'lesson'] },
+      dailyGoal: stats?.dailyGoal ?? { count: 1, countsFrom: ['exam', 'lesson'] },
       remainingToday: goal.remainingToday,
     });
   } catch (error) {

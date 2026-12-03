@@ -1,28 +1,28 @@
 import React, { useState } from 'react';
 import { X, ArrowRight, Loader2 } from 'lucide-react';
-import { ExamTest } from '../types';
+import { ExamViewModel } from '../types';
 
 interface ExamModalProps {
-  test: ExamTest | null;
+  exam: ExamViewModel | null;
   onClose: () => void;
-  onStartExam: (test: ExamTest, mode: 'timed' | 'practice') => void;
+  onStartExam: (exam: ExamViewModel, mode: 'timed' | 'practice') => void;
 }
 
 export const ExamModal: React.FC<ExamModalProps> = ({
-  test,
+  exam,
   onClose,
   onStartExam,
 }) => {
   const [examMode, setExamMode] = useState<'timed' | 'practice'>('timed');
   const [isLoading, setIsLoading] = useState(false);
 
-  if (!test) return null;
+  if (!exam) return null;
 
   const handleStart = () => {
     setIsLoading(true);
     setTimeout(() => {
       setIsLoading(false);
-      onStartExam(test, examMode);
+      onStartExam(exam, examMode);
     }, 600);
   };
 
@@ -61,17 +61,17 @@ export const ExamModal: React.FC<ExamModalProps> = ({
           <div className="p-4 rounded-2xl bg-[#10093a]/60 border border-[#9382ff]/20">
             <div className="flex items-center justify-between gap-2">
               <span className="px-2 py-0.5 text-[10px] font-mono font-extrabold rounded-md bg-[#5046e4] text-white uppercase tracking-wider">
-                {test.badge}
+                {exam.badge}
               </span>
               <span className="text-[11px] font-bold text-[#9382ff]">
                 Mô phỏng đề thi thực tế
               </span>
             </div>
             <h4 className="mt-2 text-sm font-extrabold text-[#f4f0ff] leading-snug font-display">
-              {test.title}
+              {exam.title}
             </h4>
             <p className="text-xs text-[#a8a6b7] mt-1">
-              {test.skill === 'hoeren'
+              {exam.skill === 'hoeren'
                 ? 'Đề thi bao gồm các phần nghe hiểu (Hörverstehen) chuẩn CEFR có audio phát trực tiếp và bấm giờ chính xác theo tiêu chuẩn viện Goethe & telc gGmbH.'
                 : 'Đề thi bao gồm các phần đọc hiểu chuẩn CEFR, bấm giờ chính xác theo tiêu chuẩn viện Goethe & telc gGmbH.'}
             </p>
@@ -84,7 +84,7 @@ export const ExamModal: React.FC<ExamModalProps> = ({
                 Thời gian làm bài:
               </span>
               <span className="text-[#f4f0ff] font-bold text-sm mt-0.5 flex items-center gap-1">
-                ⏱️ <span>{test.durationMinutes} phút đếm ngược</span>
+                ⏱️ <span>{exam.durationMinutes} phút đếm ngược</span>
               </span>
             </div>
             <div className="p-3 rounded-xl bg-[#10093a]/40 border border-[#9382ff]/15">
@@ -92,7 +92,7 @@ export const ExamModal: React.FC<ExamModalProps> = ({
                 Số lượng câu hỏi:
               </span>
               <span className="text-[#f4f0ff] font-bold text-sm mt-0.5 flex items-center gap-1">
-                📝 <span>{test.questionsCount} câu trắc nghiệm</span>
+                📝 <span>{exam.questionsCount} câu trắc nghiệm</span>
               </span>
             </div>
           </div>

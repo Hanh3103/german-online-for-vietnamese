@@ -9,8 +9,8 @@ test('uses the configured time zone for the day boundary', () => {
 });
 
 test('counts one completion per content item per day and extends consecutive streaks', () => {
-  const first = qualifyDailyCompletion(undefined, 'u1', 'test', 't1', new Date('2026-12-01T10:00:00.000Z'));
-  const duplicate = qualifyDailyCompletion(first, 'u1', 'test', 't1', new Date('2026-12-01T11:00:00.000Z'));
+  const first = qualifyDailyCompletion(undefined, 'u1', 'exam', 't1', new Date('2026-12-01T10:00:00.000Z'));
+  const duplicate = qualifyDailyCompletion(first, 'u1', 'exam', 't1', new Date('2026-12-01T11:00:00.000Z'));
   assert.equal(duplicate.today.completedKeys.length, 1);
   assert.equal(duplicate.streak.current, 1);
   const next = qualifyDailyCompletion(duplicate, 'u1', 'lesson', 'l1', new Date('2026-12-02T10:00:00.000Z'));
@@ -20,13 +20,13 @@ test('counts one completion per content item per day and extends consecutive str
 
 test('resets after a missed day and computes expired streaks as zero', () => {
   const first = qualifyDailyCompletion(undefined, 'u1', 'lesson', 'l1', new Date('2026-12-01T10:00:00.000Z'));
-  const afterGap = qualifyDailyCompletion(first, 'u1', 'test', 't1', new Date('2026-12-03T10:00:00.000Z'));
+  const afterGap = qualifyDailyCompletion(first, 'u1', 'exam', 't1', new Date('2026-12-03T10:00:00.000Z'));
   assert.equal(afterGap.streak.current, 1);
   assert.equal(afterGap.streak.longest, 1);
   assert.equal(currentStreak(afterGap, new Date('2026-12-05T10:00:00.000Z')), 0);
 });
 
 test('returns daily goal status for the current time zone day', () => {
-  const stats = qualifyDailyCompletion(undefined, 'u1', 'test', 't1', new Date('2026-12-02T10:00:00.000Z'));
+  const stats = qualifyDailyCompletion(undefined, 'u1', 'exam', 't1', new Date('2026-12-02T10:00:00.000Z'));
   assert.equal(dailyGoalStatus(stats, new Date('2026-12-02T11:00:00.000Z')).qualifiedToday, true);
 });

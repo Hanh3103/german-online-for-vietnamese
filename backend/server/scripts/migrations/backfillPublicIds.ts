@@ -1,10 +1,10 @@
-import { db } from '../firebase.js';
-import { parsePublicId, type PublicIdEntity } from '../services/publicIdFormat.js';
-import { ensurePublicIdCounterAtLeast, reservePublicIds } from '../services/publicIds.js';
+import { db } from '../../firebase.js';
+import { parsePublicId, type PublicIdEntity } from '../../services/publicIdFormat.js';
+import { ensurePublicIdCounterAtLeast, reservePublicIds } from '../../services/publicIds.js';
 
 const targets: { entity: PublicIdEntity; collection: string }[] = [
   { entity: 'user', collection: 'user_profiles' },
-  { entity: 'test', collection: 'tests' },
+  { entity: 'exam', collection: 'exams' },
   { entity: 'lesson', collection: 'lessons' },
 ];
 const apply = process.argv.includes('--apply');

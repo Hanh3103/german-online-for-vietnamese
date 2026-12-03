@@ -12,10 +12,9 @@ export type NavSection =
   | 'historie'
   | 'profil';
 
-export type TestTheme = 'goethe' | 'telc' | 'oesd' | 'testdaf';
-export type ExamProvider = TestTheme;
-export type TestContentType = 'exam' | 'practice';
-export type TestSourceType = 'official' | 'magazine' | 'custom';
+export type ExamProvider = 'goethe' | 'telc' | 'oesd' | 'testdaf';
+export type ExamContentType = 'exam' | 'practice';
+export type ExamSourceType = 'official' | 'magazine' | 'custom';
 
 export type ExamLevel = 'all' | 'a1' | 'a2' | 'b1' | 'b2' | 'c1';
 
@@ -79,11 +78,11 @@ export interface EvaluationCriterion {
   maxPoints: number;
 }
 
-export interface TestDocument {
-  contentType: TestContentType;
+export interface ExamDocument {
+  contentType: ExamContentType;
   skill: ExamSkill;
-  theme?: TestTheme;
-  sourceType: TestSourceType;
+  theme?: ExamProvider;
+  sourceType: ExamSourceType;
   sourceName?: string;
   issue?: string;
   page?: string;
@@ -104,13 +103,13 @@ export interface TestDocument {
   updatedBy?: string;
 }
 
-export interface ExamTest {
+export interface ExamViewModel {
   id: string;
   title: string;
-  theme?: TestTheme;
+  theme?: ExamProvider;
   provider?: ExamProvider;
   skill?: ExamSkill;
-  contentType?: TestContentType;
+  contentType?: ExamContentType;
   badge: 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
   level: 'a1' | 'a2' | 'b1' | 'b2' | 'c1';
   description: string;
@@ -144,8 +143,8 @@ export interface VocabItem {
 
 export interface ExamAttemptRecord {
   id: string;
-  testId: string;
-  testTitle: string;
+  examId: string;
+  examTitle: string;
   levelBadge: string;
   date: string;
   score: number;

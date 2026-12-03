@@ -3,8 +3,8 @@ import type {
   ContentKind,
   ContentMode,
   LessonDoc,
-  TestContentDoc,
-  TestDoc,
+  ExamContentDoc,
+  ExamDoc,
 } from '@tiengduc/api-contracts';
 import type { AnswerKeysDoc, LessonContentDoc } from '../models/content.js';
 
@@ -103,7 +103,7 @@ function isItem(value: unknown): value is Record<string, unknown> {
     value.points >= 0;
 }
 
-export function deriveTestStats(content: TestContentDoc, vocabIds = new Set<string>()) {
+export function deriveExamStats(content: ExamContentDoc, vocabIds = new Set<string>()) {
   const items = content.parts.flatMap((part) => part.items);
   const itemTypeCounts: Record<string, number> = {};
   const audio = content.parts.flatMap((part) => part.stimuli).filter((stimulus) => stimulus.type === 'audio');
@@ -128,15 +128,15 @@ export function deriveTestStats(content: TestContentDoc, vocabIds = new Set<stri
   };
 }
 
-export function validateTestBundle(input: unknown): {
-  catalog: TestDoc;
-  content: TestContentDoc;
+export function validateExamBundle(input: unknown): {
+  catalog: ExamDoc;
+  content: ExamContentDoc;
   keys: AnswerKeysDoc;
 } {
   if (!isRecord(input) || !isRecord(input.catalog) || !isRecord(input.content) || !isRecord(input.keys)) {
     throw new ContentValidationError('Body must contain catalog, content, and keys objects');
   }
-  const base = validateCatalogBase(input.catalog, 'test');
+  const base = validateCatalogBase(input.catalog, 'exam');
   const catalogInput = input.catalog;
   if ('theme' in catalogInput) {
     throw new ContentValidationError('theme is only supported for lessons');
@@ -153,9 +153,9 @@ export function validateTestBundle(input: unknown): {
   if (!isRecord(timing)) throw new ContentValidationError('timing is required');
   const grading = catalogInput.grading;
   if (!isRecord(grading)) throw new ContentValidationError('grading is required');
-  const content = input.content as unknown as TestContentDoc;
+  const content = input.content as unknown as ExamContentDoc;
   const keys = input.keys as unknown as AnswerKeysDoc;
-  if (content.testId !== base.id || content.version !== base.version || !Array.isArray(content.parts)) {
+  if (content.examId !== base.id || content.version !== base.version || !Array.isArray(content.parts)) {
     throw new ContentValidationError('content id/version must match the catalog');
   }
   if (keys.contentId !== base.id || keys.version !== base.version || !isRecord(keys.keys)) {
@@ -200,32 +200,32 @@ export function validateTestBundle(input: unknown): {
   if (!['full-simulation', 'section-practice', 'mini-test'].includes(format)) {
     throw new ContentValidationError('format is unsupported');
   }
-  const test = {
+  const exam = {
     ...base,
-    kind: 'test' as const,
-    skill: skill as TestDoc['skill'],
-    provider: provider as TestDoc['provider'],
-    testNumber: integer(catalogInput.testNumber, 'testNumber', 1),
+    kind: 'exam' as const,
+    skill: skill as ExamDoc['skill'],
+    provider: provider as ExamDoc['provider'],
+    examNumber: integer(catalogInput.examNumber, 'examNumber', 1),
     ...(typeof catalogInput.setId === 'string' ? { setId: catalogInput.setId } : {}),
-    format: format as TestDoc['format'],
+    format: format as ExamDoc['format'],
     timing: {
-      kind: requiredString(timing.kind, 'timing.kind') as TestDoc['timing']['kind'],
+      kind: requiredString(timing.kind, 'timing.kind') as ExamDoc['timing']['kind'],
       durationMinutes,
       allowPause: timing.allowPause === true,
       navigation: timing.navigation === 'sequential' ? 'sequential' as const : 'free' as const,
     },
     grading: {
-      method: (['auto', 'ai', 'hybrid'].includes(String(grading.method)) ? grading.method : 'auto') as TestDoc['grading']['method'],
+      method: (['auto', 'ai', 'hybrid'].includes(String(grading.method)) ? grading.method : 'auto') as ExamDoc['grading']['method'],
       passingPercentage,
       maxScore,
       ...(targetScore !== undefined ? { targetScore } : {}),
     },
-    stats: deriveTestStats(content),
-  } satisfies TestDoc;
+    stats: deriveExamStats(content),
+  } satisfies ExamDoc;
   if (catalogInput.isPublished && content.parts.length === 0) {
-    throw new ContentValidationError('Published tests require at least one part');
+    throw new ContentValidationError('Published exams require at least one part');
   }
-  return { catalog: test, content, keys };
+  return { catalog: exam, content, keys };
 }
 
 export function validateLessonBundle(input: unknown): {

@@ -12,14 +12,14 @@ import {
 import {
   NavSection,
   ExamLevel,
-  TestTheme,
+  ExamProvider,
   ExamStatus,
   ExamDurationFilter,
-  ExamTest,
+  ExamViewModel,
   VocabItem,
   ExamAttemptRecord,
 } from './types';
-import type { LessonDoc, TestFrontendView, UserContentStateView } from '@tiengduc/api-contracts';
+import type { LessonDoc, ExamFrontendView, UserContentStateView } from '@tiengduc/api-contracts';
 import {
   getApiToken,
   initializeMyProfile,
@@ -27,30 +27,30 @@ import {
   getStats,
   listAttempts,
   listLessons,
-  listTests,
+  listExams,
   listVocabularyNotebook,
   removeVocabulary,
   setBookmark,
-  startTest,
+  startExam,
 } from './lib/api';
 import { useAuth } from './auth/AuthProvider';
-import { toExamTest, toHearingLesson } from './lib/adapters';
+import { toExamViewModel, toHearingLesson } from './lib/adapters';
 import { LeftSidebar } from './components/LeftSidebar';
 import { TopBar } from './components/TopBar';
 import { ExamCard } from './components/ExamCard';
 import { ExamModal } from './components/ExamModal';
 import { VocabView } from './components/VocabView';
-import { SavedTestsView } from './components/SavedTestsView';
+import { SavedExamsView } from './components/SavedExamsView';
 import { HistoryView } from './components/HistoryView';
 import { ProfileView } from './components/ProfileView';
 import { SkillOverviewView } from './components/SkillOverviewView';
 import { MascotAndStreak } from './components/MascotAndStreak';
 import { Toast, ToastMessage } from './components/Toast';
-import { TestRunner } from './components/TestRunner';
+import { ExamRunner } from './components/ExamRunner';
 import { LessonViewer } from './components/LessonViewer';
 import { LessonsCatalogView } from './components/LessonsCatalogView';
 
-type CatalogTest = TestFrontendView & { user: UserContentStateView | null };
+type CatalogExam = ExamFrontendView & { user: UserContentStateView | null };
 type CatalogLesson = LessonDoc & { user: UserContentStateView | null };
 
 function readGuestBookmarks(): string[] {
@@ -97,9 +97,9 @@ export default function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   // Data State
-  const [catalogTests, setCatalogTests] = useState<CatalogTest[]>([]);
+  const [catalogExams, setCatalogExams] = useState<CatalogExam[]>([]);
   const [catalogLessons, setCatalogLessons] = useState<CatalogLesson[]>([]);
-  const [tests, setTests] = useState<ExamTest[]>([]);
+  const [exams, setExams] = useState<ExamViewModel[]>([]);
   const [vocabList, setVocabList] = useState<VocabItem[]>([]);
   const [historyList, setHistoryList] = useState<ExamAttemptRecord[]>([]);
   const [streakCount, setStreakCount] = useState<number>(0);
@@ -111,18 +111,18 @@ export default function App() {
 
   // Filters State for Lesen & Hören
   const [selectedLevel, setSelectedLevel] = useState<ExamLevel>('all');
-  const [selectedTheme, setSelectedTheme] = useState<TestTheme | 'all'>('all');
+  const [selectedTheme, setSelectedTheme] = useState<ExamProvider | 'all'>('all');
   const [selectedDuration, setSelectedDuration] = useState<ExamDurationFilter>('all');
   const [selectedStatus, setSelectedStatus] = useState<ExamStatus>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Modals & Active Test
-  const [selectedTestForModal, setSelectedTestForModal] = useState<ExamTest | null>(null);
-  const [runningTest, setRunningTest] = useState<{
-    test: TestFrontendView;
-    content: Awaited<ReturnType<typeof startTest>>['content'];
+  const [selectedExamForModal, setSelectedExamForModal] = useState<ExamViewModel | null>(null);
+  const [runningExam, setRunningExam] = useState<{
+    exam: ExamFrontendView;
+    content: Awaited<ReturnType<typeof startExam>>['content'];
     draft: Record<string, unknown> | null;
-    glossary: Awaited<ReturnType<typeof startTest>>['glossary'];
+    glossary: Awaited<ReturnType<typeof startExam>>['glossary'];
     mode: 'timed' | 'practice';
   } | null>(null);
   const [runningLesson, setRunningLesson] = useState<{
@@ -158,20 +158,20 @@ export default function App() {
     let active = true;
     if (!authReady) return () => { active = false; };
     setCatalogLoading(true);
-    setCatalogTests([]);
+    setCatalogExams([]);
     setCatalogLessons([]);
-    setTests([]);
+    setExams([]);
     const loadCatalog = async () => {
       try {
-        const [testItems, lessonItems] = await Promise.all([
-          listTests({ skill: 'all' }),
+        const [examItems, lessonItems] = await Promise.all([
+          listExams({ skill: 'all' }),
           listLessons({ skill: 'all' }),
         ]);
         if (!active) return;
         const guestBookmarks = readGuestBookmarks();
-        const testsWithGuestBookmarks = testItems.map((test) => ({
-          ...test,
-          user: test.user ?? (guestBookmarks.includes(test.id)
+        const examsWithGuestBookmarks = examItems.map((exam) => ({
+          ...exam,
+          user: exam.user ?? (guestBookmarks.includes(exam.id)
             ? { status: 'not-started' as const, saved: true }
             : null),
         }));
@@ -181,9 +181,9 @@ export default function App() {
             ? { status: 'not-started' as const, saved: true }
             : null),
         }));
-        setCatalogTests(testsWithGuestBookmarks);
+        setCatalogExams(examsWithGuestBookmarks);
         setCatalogLessons(lessonsWithGuestBookmarks);
-        setTests(testsWithGuestBookmarks.map(toExamTest));
+        setExams(examsWithGuestBookmarks.map(toExamViewModel));
         setCatalogError(null);
       } catch (error) {
         if (active) {
@@ -237,8 +237,8 @@ export default function App() {
         setRemainingToday(stats.remainingToday);
         setHistoryList(attempts.map((attempt) => ({
           id: attempt.id,
-          testId: attempt.testId,
-          testTitle: attempt.titleSnapshot,
+          examId: attempt.examId,
+          examTitle: attempt.titleSnapshot,
           levelBadge: attempt.level.toUpperCase(),
           date: new Date(attempt.submittedAt).toLocaleDateString('vi-VN'),
           score: attempt.score.raw,
@@ -259,33 +259,33 @@ export default function App() {
   }, [authReady, authUser?.uid]);
 
   // Bookmark Toggle
-  const handleToggleBookmark = async (testId: string) => {
-    const current = tests.find((test) => test.id === testId);
+  const handleToggleBookmark = async (examId: string) => {
+    const current = exams.find((exam) => exam.id === examId);
     if (!current) return;
     const nextSaved = !current.saved;
-    const previous = tests;
-    const previousCatalog = catalogTests;
-    setTests((prev) =>
-      prev.map((test) => test.id === testId
-        ? { ...test, saved: nextSaved, savedDate: nextSaved ? 'Hôm nay' : undefined }
-        : test)
+    const previous = exams;
+    const previousCatalog = catalogExams;
+    setExams((prev) =>
+      prev.map((exam) => exam.id === examId
+        ? { ...exam, saved: nextSaved, savedDate: nextSaved ? 'Hôm nay' : undefined }
+        : exam)
     );
-    setCatalogTests((prev) => prev.map((test) => test.id === testId
-      ? { ...test, user: { ...(test.user ?? { status: 'not-started' }), saved: nextSaved } }
-      : test));
+    setCatalogExams((prev) => prev.map((exam) => exam.id === examId
+      ? { ...exam, user: { ...(exam.user ?? { status: 'not-started' }), saved: nextSaved } }
+      : exam));
     try {
       if (await getApiToken()) {
-        await setBookmark('test', testId, nextSaved);
+        await setBookmark('exam', examId, nextSaved);
       } else {
         const ids = new Set(readGuestBookmarks());
-        if (nextSaved) ids.add(testId);
-        else ids.delete(testId);
+        if (nextSaved) ids.add(examId);
+        else ids.delete(examId);
         localStorage.setItem('tiengduc.guestBookmarks', JSON.stringify([...ids]));
       }
       showToast(nextSaved ? 'Đã lưu vào mục yêu thích.' : 'Đã bỏ lưu đề.');
     } catch (error) {
-      setTests(previous);
-      setCatalogTests(previousCatalog);
+      setExams(previous);
+      setCatalogExams(previousCatalog);
       showToast('Không thể cập nhật mục đã lưu', error instanceof Error ? error.message : undefined);
     }
   };
@@ -333,7 +333,7 @@ export default function App() {
     }
   };
 
-  // Add vocabulary found in a test or lesson.
+  // Add vocabulary found in an exam or lesson.
   const handleAddVocab = async (newVocab: Omit<VocabItem, 'id'>) => {
     const item: VocabItem = { ...newVocab, id: newVocab.entryId ?? `v-${Date.now()}` };
     if (!vocabList.some((vocab) => vocab.entryId && vocab.entryId === item.entryId)) {
@@ -342,15 +342,15 @@ export default function App() {
   };
 
   // Start Exam
-  const handleStartExam = async (test: ExamTest, mode: 'timed' | 'practice') => {
-    setSelectedTestForModal(null);
+  const handleStartExam = async (exam: ExamViewModel, mode: 'timed' | 'practice') => {
+    setSelectedExamForModal(null);
     try {
-      if (!catalogTests.some((item) => item.id === test.id)) {
+      if (!catalogExams.some((item) => item.id === exam.id)) {
         throw new Error('Không tìm thấy dữ liệu bài thi.');
       }
-      const result = await startTest(test.id, mode);
-      setRunningTest({
-        test: result.test,
+      const result = await startExam(exam.id, mode);
+      setRunningExam({
+        exam: result.exam,
         content: result.content,
         draft: result.draft,
         glossary: result.glossary,
@@ -379,36 +379,36 @@ export default function App() {
   };
 
   // Filter Logic for Lesen & Hören
-  const filteredTests = tests.filter((test) => {
+  const filteredExams = exams.filter((exam) => {
     // Skill match
     // Level match
-    const matchesSkill = test.skill === 'lesen';
+    const matchesSkill = exam.skill === 'lesen';
     const matchesLevel =
-      selectedLevel === 'all' || test.level.toLowerCase() === selectedLevel.toLowerCase();
+      selectedLevel === 'all' || exam.level.toLowerCase() === selectedLevel.toLowerCase();
 
     // Theme match
     const matchesTheme =
-      selectedTheme === 'all' || (test.theme ?? test.provider) === selectedTheme;
+      selectedTheme === 'all' || (exam.theme ?? exam.provider) === selectedTheme;
 
     // Status match
     const matchesStatus =
-      selectedStatus === 'all' || test.status === selectedStatus;
+      selectedStatus === 'all' || exam.status === selectedStatus;
 
     // Duration match
     let matchesDuration = true;
     if (selectedDuration === 'under30') {
-      matchesDuration = test.durationMinutes <= 30;
+      matchesDuration = exam.durationMinutes <= 30;
     } else if (selectedDuration === '60-65') {
-      matchesDuration = test.durationMinutes >= 60 && test.durationMinutes <= 65;
+      matchesDuration = exam.durationMinutes >= 60 && exam.durationMinutes <= 65;
     } else if (selectedDuration === '90') {
-      matchesDuration = test.durationMinutes >= 90;
+      matchesDuration = exam.durationMinutes >= 90;
     }
 
     // Search query
     const matchesSearch =
       searchQuery === '' ||
-      test.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      test.description.toLowerCase().includes(searchQuery.toLowerCase());
+      exam.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      exam.description.toLowerCase().includes(searchQuery.toLowerCase());
 
     return (
       matchesLevel &&
@@ -428,28 +428,28 @@ export default function App() {
     setSearchQuery('');
   };
 
-  const savedCount = tests.filter((t) => t.saved).length +
+  const savedCount = exams.filter((t) => t.saved).length +
     catalogLessons.filter((lesson) => lesson.user?.saved).length;
-  const completedCount = tests.filter((t) => t.status === 'completed').length;
+  const completedCount = exams.filter((t) => t.status === 'completed').length;
 
-  if (runningTest) {
+  if (runningExam) {
     return (
       <>
         <Toast toasts={toasts} onDismiss={handleDismissToast} />
-        <TestRunner
-          test={runningTest.test}
-          content={runningTest.content}
-          draft={runningTest.draft}
-          glossary={runningTest.glossary}
-          mode={runningTest.mode}
-          onExit={() => setRunningTest(null)}
+        <ExamRunner
+          exam={runningExam.exam}
+          content={runningExam.content}
+          draft={runningExam.draft}
+          glossary={runningExam.glossary}
+          mode={runningExam.mode}
+          onExit={() => setRunningExam(null)}
           onCompleted={(response) => {
             const attempt = response.attempt;
             const historyRecord: ExamAttemptRecord = {
               id: attempt.id ?? `guest-${Date.now()}`,
-              testId: runningTest.test.id,
-              testTitle: runningTest.test.title,
-              levelBadge: runningTest.test.level.toUpperCase(),
+              examId: runningExam.exam.id,
+              examTitle: runningExam.exam.title,
+              levelBadge: runningExam.exam.level.toUpperCase(),
               date: new Date(attempt.date ?? attempt.submittedAt).toLocaleDateString('vi-VN'),
               score: attempt.score.raw,
               totalQuestions: attempt.score.max,
@@ -459,32 +459,32 @@ export default function App() {
               mode: attempt.mode,
             };
             setHistoryList((previous) => [historyRecord, ...previous]);
-            setTests((previous) => previous.map((test) => test.id === runningTest.test.id
+            setExams((previous) => previous.map((exam) => exam.id === runningExam.exam.id
               ? {
-                  ...test,
+                  ...exam,
                   status: 'completed',
                   progressPercentage: 100,
                   scoreAchieved: attempt.score.raw,
                   answeredQuestions: attempt.score.max,
                 }
-              : test));
-            setCatalogTests((previous) => previous.map((test) => test.id === runningTest.test.id
+              : exam));
+            setCatalogExams((previous) => previous.map((exam) => exam.id === runningExam.exam.id
               ? {
-                  ...test,
+                  ...exam,
                   user: {
-                    ...(test.user ?? { saved: false, status: 'not-started' }),
+                    ...(exam.user ?? { saved: false, status: 'not-started' }),
                     status: 'completed',
-                    progress: { done: test.itemCount, total: test.itemCount, percentage: 100 },
+                    progress: { done: exam.itemCount, total: exam.itemCount, percentage: 100 },
                     lastScore: attempt.score,
                   },
                 }
-              : test));
+              : exam));
             if (response.streak) setStreakCount(response.streak.current);
             showToast(
               `Hoàn thành bài thi: ${attempt.score.raw}/${attempt.score.max} điểm (${attempt.score.percentage}%)`,
               attempt.passed ? 'Bạn đã đạt mục tiêu.' : 'Hãy xem lại các câu trả lời nhé.'
             );
-            setRunningTest(null);
+            setRunningExam(null);
           }}
           onSaveVocab={handleAddVocab}
           onShowToast={(message) => showToast(message)}
@@ -643,7 +643,7 @@ export default function App() {
                           return (
                             <button
                               key={p}
-                              onClick={() => setSelectedTheme(p as TestTheme | 'all')}
+                              onClick={() => setSelectedTheme(p as ExamProvider | 'all')}
                               className={`inline-flex h-7 items-center justify-center rounded-full px-3 text-[10px] font-mono font-semibold whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
                                 isSelected
                                   ? 'bg-[#9382ff] text-[#030014] shadow-[0_0_12px_rgba(147,130,255,0.4)]'
@@ -697,7 +697,7 @@ export default function App() {
                 </div>
               </section>
 
-              {/* TestCardsGrid */}
+              {/* ExamCardsGrid */}
               {catalogLoading ? (
                 <div className="reflect-panel rounded-2xl p-10 text-center text-sm">Đang tải thư viện đề thi…</div>
               ) : catalogError ? (
@@ -705,14 +705,14 @@ export default function App() {
                   <h3 className="font-bold text-[#f4f0ff]">Không tải được thư viện đề thi</h3>
                   <p className="mt-2 text-sm text-[#a8a6b7]">{catalogError}</p>
                 </div>
-              ) : filteredTests.length > 0 ? (
-                <div className="gap-6 flex-col flex" id="testCardsGrid">
-                  {filteredTests.map((test) => (
+              ) : filteredExams.length > 0 ? (
+                <div className="gap-6 flex-col flex" id="examCardsGrid">
+                  {filteredExams.map((exam) => (
                     <ExamCard
-                      key={test.id}
-                      test={test}
+                      key={exam.id}
+                      exam={exam}
                       onToggleBookmark={handleToggleBookmark}
-                      onOpenTestModal={(t) => setSelectedTestForModal(t)}
+                      onOpenExamModal={(t) => setSelectedExamForModal(t)}
                     />
                   ))}
                 </div>
@@ -746,7 +746,7 @@ export default function App() {
             activeNav === 'sprechen') && (
             activeNav === 'hoeren' ? (
               <SkillOverviewView
-                hoerenTests={catalogTests.filter((test) => test.skill === 'hoeren').map(toExamTest)}
+                hoerenExams={catalogExams.filter((exam) => exam.skill === 'hoeren').map(toExamViewModel)}
                 hearingLessons={catalogLessons
                   .filter((lesson) => lesson.skill === 'hoeren')
                   .map(toHearingLesson)}
@@ -755,7 +755,7 @@ export default function App() {
                 )}
                 onOpenLesson={handleOpenLesson}
                 onToggleLessonBookmark={(lessonId) => void handleToggleLessonBookmark(lessonId)}
-                onStartExamTest={(test) => setSelectedTestForModal(test)}
+                onStartExam={(exam) => setSelectedExamForModal(exam)}
                 catalogLoading={catalogLoading}
                 catalogError={catalogError}
               />
@@ -807,14 +807,14 @@ export default function App() {
 
           {/* TAB: GESPEICHERT (Saved Tests) */}
           {activeNav === 'gespeichert' && (
-            <SavedTestsView
-              tests={tests}
+            <SavedExamsView
+              exams={exams}
               lessons={catalogLessons}
               onToggleBookmark={handleToggleBookmark}
               onToggleLessonBookmark={handleToggleLessonBookmark}
-              onOpenTestModal={(t) => setSelectedTestForModal(t)}
+              onOpenExamModal={(t) => setSelectedExamForModal(t)}
               onOpenLesson={(lesson) => void handleOpenLesson(lesson.id)}
-              onGoToAllTests={() => setActiveNav('lesen')}
+              onGoToAllExams={() => setActiveNav('lesen')}
             />
           )}
 
@@ -822,9 +822,9 @@ export default function App() {
           {activeNav === 'historie' && (
             <HistoryView
               historyList={historyList}
-              onRetryTest={(testId) => {
-                const target = tests.find((t) => t.id === testId);
-                if (target) setSelectedTestForModal(target);
+              onRetryExam={(examId) => {
+                const target = exams.find((t) => t.id === examId);
+                if (target) setSelectedExamForModal(target);
               }}
             />
           )}
@@ -833,7 +833,7 @@ export default function App() {
           {activeNav === 'profil' && (
             <ProfileView
               streakCount={streakCount}
-              totalCompletedTests={completedCount}
+              totalCompletedExams={completedCount}
               hasAccountData={hasAccountData}
               user={authUser}
               authReady={authReady}
@@ -850,8 +850,8 @@ export default function App() {
 
       {/* Confirmation Modal */}
       <ExamModal
-        test={selectedTestForModal}
-        onClose={() => setSelectedTestForModal(null)}
+        exam={selectedExamForModal}
+        onClose={() => setSelectedExamForModal(null)}
         onStartExam={handleStartExam}
       />
 

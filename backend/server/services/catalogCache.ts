@@ -1,13 +1,13 @@
 import type { DocumentData } from 'firebase-admin/firestore';
 import { db } from '../firebase.js';
-import type { CatalogBase, ContentKind, LessonDoc, TestDoc } from '@tiengduc/api-contracts';
+import type { CatalogBase, ContentKind, LessonDoc, ExamDoc } from '@tiengduc/api-contracts';
 
 const TTL_MS = 120_000;
 type CacheEntry = { expiresAt: number; items: (CatalogBase & Record<string, unknown>)[] };
 const cache = new Map<ContentKind, CacheEntry>();
 
 const collectionFor: Record<ContentKind, string> = {
-  test: 'tests',
+  exam: 'exams',
   lesson: 'lessons',
 };
 
@@ -15,7 +15,7 @@ function asCatalogItem(id: string, data: DocumentData, kind: ContentKind) {
   return { ...data, id, kind } as CatalogBase & Record<string, unknown>;
 }
 
-export function getCatalog(kind: 'test'): Promise<(TestDoc & Record<string, unknown>)[]>;
+export function getCatalog(kind: 'exam'): Promise<(ExamDoc & Record<string, unknown>)[]>;
 export function getCatalog(kind: 'lesson'): Promise<(LessonDoc & Record<string, unknown>)[]>;
 export function getCatalog(kind: ContentKind): Promise<(CatalogBase & Record<string, unknown>)[]>;
 export async function getCatalog(kind: ContentKind) {

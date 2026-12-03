@@ -6,8 +6,8 @@ import type {
   LessonBlock,
   LessonDoc,
   ProductiveResponse,
-  TestContentDoc,
-  TestFrontendView,
+  ExamContentDoc,
+  ExamFrontendView,
   UserProfileView,
   UserContentStateView,
   VocabEntry,
@@ -71,7 +71,7 @@ function queryString(params: Record<string, string | undefined>) {
   return value ? `?${value}` : '';
 }
 
-export function listTests(filters: {
+export function listExams(filters: {
   skill?: string;
   level?: string;
   provider?: string;
@@ -79,57 +79,57 @@ export function listTests(filters: {
   status?: string;
   q?: string;
 } = {}) {
-  return apiRequest<(TestFrontendView & { user: UserContentStateView | null })[]>(
-    `/api/tests${queryString(filters)}`
+  return apiRequest<(ExamFrontendView & { user: UserContentStateView | null })[]>(
+    `/api/exams${queryString(filters)}`
   );
 }
 
-export function getTest(testId: string) {
-  return apiRequest<TestFrontendView & { user: UserContentStateView | null }>(
-    `/api/tests/${encodeURIComponent(testId)}`
+export function getExam(examId: string) {
+  return apiRequest<ExamFrontendView & { user: UserContentStateView | null }>(
+    `/api/exams/${encodeURIComponent(examId)}`
   );
 }
 
-export function startTest(testId: string, mode: ContentMode) {
+export function startExam(examId: string, mode: ContentMode) {
   return apiRequest<{
-    test: TestFrontendView;
-    content: TestContentDoc;
+    exam: ExamFrontendView;
+    content: ExamContentDoc;
     draft: Record<string, unknown> | null;
     glossary: Record<string, VocabEntry>;
-  }>(`/api/tests/${encodeURIComponent(testId)}/start`, {
+  }>(`/api/exams/${encodeURIComponent(examId)}/start`, {
     method: 'POST',
     body: JSON.stringify({ mode }),
   });
 }
 
-export function getTestTranscripts(testId: string) {
+export function getExamTranscripts(examId: string) {
   return apiRequest<{
     transcripts: Record<string, { body: string; vocabIds?: string[] }>;
     glossary: Record<string, VocabEntry>;
-  }>(`/api/tests/${encodeURIComponent(testId)}/transcripts`);
+  }>(`/api/exams/${encodeURIComponent(examId)}/transcripts`);
 }
 
-export function saveTestDraft(testId: string, draft: Record<string, unknown>) {
-  return apiRequest<{ ok: boolean }>(`/api/tests/${encodeURIComponent(testId)}/draft`, {
+export function saveExamDraft(examId: string, draft: Record<string, unknown>) {
+  return apiRequest<{ ok: boolean }>(`/api/exams/${encodeURIComponent(examId)}/draft`, {
     method: 'PUT',
     body: JSON.stringify(draft),
   });
 }
 
-export function checkTestAnswer(testId: string, itemId: string, answer: string) {
+export function checkExamAnswer(examId: string, itemId: string, answer: string) {
   return apiRequest<{
     correct: boolean;
     points: number;
     correctAnswer?: string;
     explanation?: { vi: string };
     evidence?: { stimulusId: string; quote: string };
-  }>(`/api/tests/${encodeURIComponent(testId)}/check`, {
+  }>(`/api/exams/${encodeURIComponent(examId)}/check`, {
     method: 'POST',
     body: JSON.stringify({ mode: 'practice', itemId, answer }),
   });
 }
 
-export function submitTest(testId: string, data: {
+export function submitExam(examId: string, data: {
   mode: ContentMode;
   answers: Record<string, string>;
   responses?: Record<string, ProductiveResponse>;
@@ -142,14 +142,14 @@ export function submitTest(testId: string, data: {
     streak: { current: number; longest: number; qualifiedToday: boolean } | null;
     glossary?: Record<string, VocabEntry>;
     transcripts?: Record<string, { body: string; vocabIds?: string[] }>;
-  }>(`/api/tests/${encodeURIComponent(testId)}/submit`, {
+  }>(`/api/exams/${encodeURIComponent(examId)}/submit`, {
     method: 'POST',
     body: JSON.stringify(data),
   });
 }
 
 export function setBookmark(kind: ContentKind, contentId: string, saved: boolean) {
-  const collection = kind === 'test' ? 'tests' : 'lessons';
+  const collection = kind === 'exam' ? 'exams' : 'lessons';
   return apiRequest<{ ok: boolean; saved: boolean }>(
     `/api/${collection}/${encodeURIComponent(contentId)}/bookmark`,
     { method: 'PUT', body: JSON.stringify({ saved }) }
@@ -213,7 +213,7 @@ export function getLessonTranscripts(lessonId: string) {
 export function getBookmarks(kind: ContentKind | 'all' = 'all') {
   return apiRequest<{
     items: CatalogItem[];
-    counts: { all: number; test: number; lesson: number };
+    counts: { all: number; exam: number; lesson: number };
   }>(`/api/bookmarks?kind=${kind}`);
 }
 

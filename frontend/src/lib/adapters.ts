@@ -1,34 +1,34 @@
-import type { LessonDoc, TestFrontendView, UserContentStateView } from '@tiengduc/api-contracts';
-import type { ExamTest, HearingLesson } from '../types';
+import type { LessonDoc, ExamFrontendView, UserContentStateView } from '@tiengduc/api-contracts';
+import type { ExamViewModel, HearingLesson } from '../types';
 
-export function toExamTest(
-  test: TestFrontendView & { user?: UserContentStateView | null }
-): ExamTest {
-  const user = test.user;
+export function toExamViewModel(
+  exam: ExamFrontendView & { user?: UserContentStateView | null }
+): ExamViewModel {
+  const user = exam.user;
   const score = user?.lastScore;
-  const targetText = test.targetScore !== undefined
-    ? `Mục tiêu: Đạt ${test.targetScore}/${test.maxScore} điểm`
-    : test.cardNote?.vi ?? '';
+  const targetText = exam.targetScore !== undefined
+    ? `Mục tiêu: Đạt ${exam.targetScore}/${exam.maxScore} điểm`
+    : exam.cardNote?.vi ?? '';
   const savedDate = user?.savedAt
     ? new Date(user.savedAt).toLocaleDateString('vi-VN')
     : undefined;
   return {
-    id: test.id,
-    title: test.title,
-    theme: test.provider,
-    provider: test.provider,
-    skill: test.skill,
-    badge: test.level.toUpperCase() as ExamTest['badge'],
-    level: test.level as ExamTest['level'],
-    description: test.description.vi,
-    durationMinutes: test.durationMinutes,
-    questionsCount: test.itemCount,
+    id: exam.id,
+    title: exam.title,
+    theme: exam.provider,
+    provider: exam.provider,
+    skill: exam.skill,
+    badge: exam.level.toUpperCase() as ExamViewModel['badge'],
+    level: exam.level as ExamViewModel['level'],
+    description: exam.description.vi,
+    durationMinutes: exam.durationMinutes,
+    questionsCount: exam.itemCount,
     status: user?.status ?? 'not-started',
     progressPercentage: user?.progress?.percentage ?? 0,
     answeredQuestions: user?.progress?.done ?? 0,
-    totalQuestions: user?.progress?.total ?? test.itemCount,
+    totalQuestions: user?.progress?.total ?? exam.itemCount,
     scoreAchieved: score?.raw,
-    maxScore: score?.max ?? test.maxScore,
+    maxScore: score?.max ?? exam.maxScore,
     saved: user?.saved ?? false,
     savedDate,
     targetScoreText: targetText,

@@ -1,29 +1,29 @@
 import React from 'react';
 import { Bookmark, Sparkles } from 'lucide-react';
 import type { LessonDoc, UserContentStateView } from '@tiengduc/api-contracts';
-import { ExamTest } from '../types';
+import { ExamViewModel } from '../types';
 import { ExamCard } from './ExamCard';
 
-interface SavedTestsViewProps {
-  tests: ExamTest[];
+interface SavedExamsViewProps {
+  exams: ExamViewModel[];
   lessons: (LessonDoc & { user: UserContentStateView | null })[];
-  onToggleBookmark: (testId: string) => void;
+  onToggleBookmark: (examId: string) => void;
   onToggleLessonBookmark: (lessonId: string) => void;
-  onOpenTestModal: (test: ExamTest) => void;
+  onOpenExamModal: (exam: ExamViewModel) => void;
   onOpenLesson: (lesson: LessonDoc & { user: UserContentStateView | null }) => void;
-  onGoToAllTests: () => void;
+  onGoToAllExams: () => void;
 }
 
-export const SavedTestsView: React.FC<SavedTestsViewProps> = ({
-  tests,
+export const SavedExamsView: React.FC<SavedExamsViewProps> = ({
+  exams,
   lessons,
   onToggleBookmark,
   onToggleLessonBookmark,
-  onOpenTestModal,
+  onOpenExamModal,
   onOpenLesson,
-  onGoToAllTests,
+  onGoToAllExams,
 }) => {
-  const savedTests = tests.filter((t) => t.saved);
+  const savedExams = exams.filter((t) => t.saved);
   const savedLessons = lessons.filter((lesson) => lesson.user?.saved);
 
   return (
@@ -38,18 +38,18 @@ export const SavedTestsView: React.FC<SavedTestsViewProps> = ({
           </p>
         </div>
         <span className="self-start sm:self-auto px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#9382ff]/20 text-[#f4f0ff] border border-[#9382ff]/30">
-          {savedTests.length} đề · {savedLessons.length} bài học
+          {savedExams.length} đề · {savedLessons.length} bài học
         </span>
       </div>
 
-      {savedTests.length > 0 || savedLessons.length > 0 ? (
+      {savedExams.length > 0 || savedLessons.length > 0 ? (
         <div className="gap-6 flex-col flex">
-          {savedTests.map((test) => (
+          {savedExams.map((exam) => (
             <ExamCard
-              key={test.id}
-              test={test}
+              key={exam.id}
+              exam={exam}
               onToggleBookmark={onToggleBookmark}
-              onOpenTestModal={onOpenTestModal}
+              onOpenExamModal={onOpenExamModal}
             />
           ))}
           {savedLessons.map((lesson) => (
@@ -83,7 +83,7 @@ export const SavedTestsView: React.FC<SavedTestsViewProps> = ({
             sau này.
           </p>
           <button
-            onClick={onGoToAllTests}
+            onClick={onGoToAllExams}
             className="px-5 py-2.5 rounded-[5px] bg-[#5046e4] hover:bg-[#5f55ed] text-white text-xs font-bold transition-all shadow-[0_0_15px_rgba(80,70,228,0.4)] cursor-pointer"
           >
             Khám phá đề thi ngay

@@ -1,13 +1,13 @@
-import type { ContentMode, TestDoc } from '@tiengduc/api-contracts';
+import type { ContentMode, ExamDoc } from '@tiengduc/api-contracts';
 
-export function isModeAvailable(test: TestDoc, mode: ContentMode): boolean {
-  return test.availableModes.includes(mode);
+export function isModeAvailable(exam: ExamDoc, mode: ContentMode): boolean {
+  return exam.availableModes.includes(mode);
 }
 
-export function timedDurationSeconds(test: TestDoc): number {
-  return Math.max(0, test.timing.durationMinutes) * 60;
+export function timedDurationSeconds(exam: ExamDoc): number {
+  return Math.max(0, exam.timing.durationMinutes) * 60;
 }
 
-export function testMayPause(test: TestDoc): boolean {
-  return test.timing.allowPause;
+export function examMayPause(exam: ExamDoc): boolean {
+  return exam.timing.allowPause;
 }

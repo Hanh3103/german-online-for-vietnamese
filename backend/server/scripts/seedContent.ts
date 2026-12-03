@@ -1,17 +1,24 @@
 import { db } from '../firebase.js';
 import type {
+  ExamContentDoc,
+  ExamDoc,
   LessonDoc,
-  TestContentDoc,
-  TestDoc,
   VocabEntry,
 } from '@tiengduc/api-contracts';
 import type { AnswerKeysDoc, LessonContentDoc } from '../models/content.js';
-import { INITIAL_HEARING_LESSONS, INITIAL_TESTS, INITIAL_VOCAB } from './seedData.js';
+import {
+  INITIAL_HEARING_LESSONS,
+  INITIAL_EXAMS,
+  INITIAL_VOCAB,
+  type ExamQuestion,
+  type ExamSeedRecord,
+  type HearingLesson,
+} from './seedData.js';
 import { GERMAN_DICTIONARY } from './seedDictionary.js';
-import type { ExamQuestion, ExamTest, HearingLesson } from './seedTypes.js';
 import { invalidateVocabIndex } from '../services/vocabIndex.js';
-import { allocatePublicId } from '../services/publicIds.js';
-import { validateLessonBundle, validateTestBundle } from '../validation/content.js';
+import { allocatePublicId, ensurePublicIdCounterAtLeast } from '../services/publicIds.js';
+import { parsePublicId } from '../services/publicIdFormat.js';
+import { validateLessonBundle, validateExamBundle } from '../validation/content.js';
 
 type Bundle<T, C> = { catalog: T; content: C; keys: AnswerKeysDoc };
 type LegacyVocabulary = {
@@ -171,10 +178,10 @@ function itemForQuestion(question: ExamQuestion, partNumber: number, passageId?:
   };
 }
 
-function testBundleFromLegacy(legacy: ExamTest, index: number): Bundle<TestDoc, TestContentDoc> {
+function examBundleFromLegacy(legacy: ExamSeedRecord, index: number): Bundle<ExamDoc, ExamContentDoc> {
   const provider = legacy.provider ?? legacy.theme ?? 'goethe';
   const skill = legacy.skill ?? 'lesen';
-  const parts: TestContentDoc['parts'] = [];
+  const parts: ExamContentDoc['parts'] = [];
   const keys: AnswerKeysDoc = { contentId: legacy.id, version: 1, keys: {}, transcripts: {} };
 
   for (const part of legacy.parts) {
@@ -228,12 +235,12 @@ function testBundleFromLegacy(legacy: ExamTest, index: number): Bundle<TestDoc, 
   const maxScore = itemCount;
   const targetScore = scoreTarget(legacy.targetScoreText, maxScore);
   const isListening = skill === 'hoeren';
-  const test: TestDoc = {
+  const exam: ExamDoc = {
     id: legacy.id,
-    kind: 'test',
+    kind: 'exam',
     skill,
     provider,
-    testNumber: Number(legacy.id.match(/(\d+)$/)?.[1] ?? index + 1),
+    examNumber: Number(legacy.id.match(/(\d+)$/)?.[1] ?? index + 1),
     level: legacy.level,
     title: legacy.title,
     description: text(legacy.description),
@@ -261,8 +268,8 @@ function testBundleFromLegacy(legacy: ExamTest, index: number): Bundle<TestDoc, 
     },
     stats: { partCount: parts.length, itemCount, itemTypeCounts: {}, vocabCount: 0 },
   };
-  const content: TestContentDoc = { testId: legacy.id, version: 1, parts };
-  const validated = validateTestBundle({ catalog: test, content, keys });
+  const content: ExamContentDoc = { examId: legacy.id, version: 1, parts };
+  const validated = validateExamBundle({ catalog: exam, content, keys });
   return { catalog: validated.catalog, content: validated.content, keys: validated.keys };
 }
 
@@ -321,81 +328,129 @@ function lessonBundleFromLegacy(legacy: HearingLesson, index: number): Bundle<Le
   return { catalog: validated.catalog, content: validated.content, keys: validated.keys };
 }
 
-function checkProviderDescriptions(test: TestDoc) {
+function checkProviderDescriptions(exam: ExamDoc) {
   const names: Record<string, string[]> = {
     goethe: ['telc', 'ÖSD', 'TestDaF'],
     telc: ['Goethe', 'ÖSD', 'TestDaF'],
     oesd: ['Goethe', 'telc', 'TestDaF'],
-    testdaf: ['Goethe', 'telc', 'ÖSD'],
+    examdaf: ['Goethe', 'telc', 'ÖSD'],
   };
-  const description = test.description.vi.toLocaleLowerCase();
-  const mismatch = names[test.provider].find((name) => description.includes(name.toLocaleLowerCase()));
+  const description = exam.description.vi.toLocaleLowerCase();
+  const mismatch = names[exam.provider].find((name) => description.includes(name.toLocaleLowerCase()));
   if (mismatch) {
-    throw new Error(`Test ${test.id} description mentions ${mismatch}, but provider is ${test.provider}`);
+    throw new Error(`Exam ${exam.id} description mentions ${mismatch}, but provider is ${exam.provider}`);
   }
 }
 
 async function seed() {
   const apply = process.argv.includes('--apply');
-  const testBundles = INITIAL_TESTS.map(testBundleFromLegacy);
-  const readyTests = testBundles.filter((bundle) => bundle.catalog.isPublished);
-  const skippedTests = testBundles.filter((bundle) => !bundle.catalog.isPublished);
-  const lessonBundles = INITIAL_HEARING_LESSONS.map(lessonBundleFromLegacy);
-  for (const bundle of readyTests) checkProviderDescriptions(bundle.catalog);
+  const examIdOption = process.argv.find((arg) => arg === '--exam-id' || arg.startsWith('--exam-id='));
+  const onlyExamId = examIdOption?.startsWith('--exam-id=')
+    ? examIdOption.slice('--exam-id='.length)
+    : process.argv.includes('--exam-id')
+      ? process.argv[process.argv.indexOf('--exam-id') + 1]
+      : undefined;
+  if (examIdOption && !onlyExamId) throw new Error('--exam-id requires an exam ID value');
+  const selectedExams = onlyExamId
+    ? INITIAL_EXAMS.filter((exam) => exam.id === onlyExamId)
+    : INITIAL_EXAMS;
+  if (onlyExamId && !selectedExams.length) {
+    throw new Error(`No seed exam found with ID ${onlyExamId}`);
+  }
+  if (onlyExamId && selectedExams.some((exam) => exam.skill && exam.skill !== 'lesen')) {
+    throw new Error(`Seed exam ${onlyExamId} is not a reading exam`);
+  }
+  const examBundles = selectedExams.map(examBundleFromLegacy);
+  const readyExams = examBundles.filter((bundle) => bundle.catalog.isPublished);
+  const skippedExams = examBundles.filter((bundle) => !bundle.catalog.isPublished);
+  const lessonBundles = onlyExamId ? [] : INITIAL_HEARING_LESSONS.map(lessonBundleFromLegacy);
+  const vocabularyToSeed = onlyExamId ? [] : vocabulary;
+  for (const bundle of readyExams) checkProviderDescriptions(bundle.catalog);
 
-  console.log(`Validated ${readyTests.length} tests, ${lessonBundles.length} lessons, and ${vocabulary.length} vocabulary entries.`);
-  if (skippedTests.length) {
-    console.warn(`Skipped ${skippedTests.length} Hören tests because their mock data has no audio storage asset.`);
+  console.log(`Validated ${readyExams.length} exams, ${lessonBundles.length} lessons, and ${vocabularyToSeed.length} vocabulary entries.`);
+  if (skippedExams.length) {
+    console.warn(`Skipped ${skippedExams.length} Hören exams because their mock data has no audio storage asset.`);
   }
   if (!apply) {
     console.log('Dry run only. Re-run with --apply to write missing records to Firestore.');
     return;
   }
 
-  const [tests, lessons, testContent, testKeys, lessonContent, lessonKeys, vocab] = await Promise.all([
-    db.collection('tests').get(),
-    db.collection('lessons').get(),
-    db.collection('test_content').get(),
-    db.collection('test_keys').get(),
-    db.collection('lesson_content').get(),
-    db.collection('lesson_keys').get(),
-    db.collection('vocab_entries').get(),
-  ]);
-  const existingTests = new Set(tests.docs.map((doc) => doc.id));
-  const existingLessons = new Set(lessons.docs.map((doc) => doc.id));
-  const existingVocab = new Set(vocab.docs.map((doc) => doc.id));
-  const existingContent = new Set([
-    ...testContent.docs.map((doc) => `test:${doc.id}`),
-    ...testKeys.docs.map((doc) => `test-key:${doc.id}`),
-    ...lessonContent.docs.map((doc) => `lesson:${doc.id}`),
-    ...lessonKeys.docs.map((doc) => `lesson-key:${doc.id}`),
-  ]);
+  const examSnapshot = await db.collection('exams').get();
+  const existingExams = new Set(examSnapshot.docs.map((doc) => doc.id));
+  const existingLessons = new Set<string>();
+  const existingVocab = new Set<string>();
+  const existingContent = new Set<string>();
+  const seenExamPublicIds = new Set<string>();
+  let maxExistingExamNumber = 0;
+  for (const doc of examSnapshot.docs) {
+    const publicId: unknown = doc.get('publicId');
+    if (publicId === undefined) continue;
+    if (typeof publicId !== 'string') {
+      throw new Error(`exams/${doc.id} has a non-string publicId`);
+    }
+    const number = parsePublicId('exam', publicId);
+    if (number === undefined) {
+      throw new Error(`exams/${doc.id} has an invalid publicId: ${publicId}`);
+    }
+    if (seenExamPublicIds.has(publicId)) throw new Error(`Duplicate exam publicId ${publicId} found`);
+    seenExamPublicIds.add(publicId);
+    maxExistingExamNumber = Math.max(maxExistingExamNumber, number);
+  }
+
+  if (onlyExamId) {
+    const [content, keys] = await Promise.all([
+      db.collection('exam_content').doc(onlyExamId).get(),
+      db.collection('exam_keys').doc(onlyExamId).get(),
+    ]);
+    if (content.exists) existingContent.add(`exam:${onlyExamId}`);
+    if (keys.exists) existingContent.add(`exam-key:${onlyExamId}`);
+  } else {
+    const [lessons, examContent, examKeys, lessonContent, lessonKeys, vocab] = await Promise.all([
+      db.collection('lessons').get(),
+      db.collection('exam_content').get(),
+      db.collection('exam_keys').get(),
+      db.collection('lesson_content').get(),
+      db.collection('lesson_keys').get(),
+      db.collection('vocab_entries').get(),
+    ]);
+    for (const doc of lessons.docs) existingLessons.add(doc.id);
+    for (const doc of vocab.docs) existingVocab.add(doc.id);
+    for (const doc of examContent.docs) existingContent.add(`exam:${doc.id}`);
+    for (const doc of examKeys.docs) existingContent.add(`exam-key:${doc.id}`);
+    for (const doc of lessonContent.docs) existingContent.add(`lesson:${doc.id}`);
+    for (const doc of lessonKeys.docs) existingContent.add(`lesson-key:${doc.id}`);
+  }
+
+  if (readyExams.some((bundle) => !existingExams.has(bundle.catalog.id))) {
+    await ensurePublicIdCounterAtLeast('exam', maxExistingExamNumber + 1);
+  }
   const batch = db.batch();
   let writeCount = 0;
-  for (const entry of vocabulary) {
+  for (const entry of vocabularyToSeed) {
     if (existingVocab.has(entry.id)) continue;
     batch.create(db.collection('vocab_entries').doc(entry.id), entry);
     writeCount++;
   }
-  for (const bundle of readyTests) {
-    if (existingTests.has(bundle.catalog.id)) {
+  for (const bundle of readyExams) {
+    if (existingExams.has(bundle.catalog.id)) {
       if (
-        !existingContent.has(`test:${bundle.catalog.id}`) ||
-        !existingContent.has(`test-key:${bundle.catalog.id}`)
+        !existingContent.has(`exam:${bundle.catalog.id}`) ||
+        !existingContent.has(`exam-key:${bundle.catalog.id}`)
       ) {
-        throw new Error(`Existing test ${bundle.catalog.id} is partial or uses a legacy schema; migrate it before seeding.`);
+        throw new Error(`Existing exam ${bundle.catalog.id} is partial or uses a legacy schema; migrate it before seeding.`);
       }
       continue;
     }
-    const publicId = await allocatePublicId('test');
-    batch.create(db.collection('tests').doc(bundle.catalog.id), {
+    const publicId = await allocatePublicId('exam');
+    batch.create(db.collection('exams').doc(bundle.catalog.id), {
       ...bundle.catalog,
       publicId,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     });
-    batch.create(db.collection('test_content').doc(bundle.catalog.id), bundle.content);
-    batch.create(db.collection('test_keys').doc(bundle.catalog.id), bundle.keys);
+    batch.create(db.collection('exam_content').doc(bundle.catalog.id), bundle.content);
+    batch.create(db.collection('exam_keys').doc(bundle.catalog.id), bundle.keys);
     writeCount += 3;
   }
   for (const bundle of lessonBundles) {

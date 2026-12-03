@@ -1,16 +1,16 @@
 import { Router } from 'express';
 import type { VocabSource } from '@tiengduc/api-contracts';
-import type { UserVocabDoc } from '../models/content.js';
-import { optionalAuth, requireAuth } from '../middleware/requireAuth.js';
-import { db } from '../firebase.js';
-import { getVocabEntries, invalidateVocabIndex, searchVocab } from '../services/vocabIndex.js';
+import type { UserVocabDoc } from '../../models/content.js';
+import { requireAuth } from '../../middleware/requireAuth.js';
+import { db } from '../../firebase.js';
+import { getVocabEntries } from '../../services/vocabIndex.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function validSource(value: unknown): VocabSource | undefined {
-  if (!isRecord(value) || (value.kind !== 'test' && value.kind !== 'lesson')) return undefined;
+  if (!isRecord(value) || (value.kind !== 'exam' && value.kind !== 'lesson')) return undefined;
   if (typeof value.contentId !== 'string' || !value.contentId.trim()) return undefined;
   if (value.stimulusId !== undefined && typeof value.stimulusId !== 'string') return undefined;
   if (value.sentence !== undefined && typeof value.sentence !== 'string') return undefined;
@@ -26,52 +26,10 @@ function normalize(value: string) {
   return value.normalize('NFC').trim().toLocaleLowerCase();
 }
 
-export const vocabRouter = Router();
+export const notebookRouter = Router();
+notebookRouter.use(requireAuth);
 
-vocabRouter.get('/lookup', optionalAuth, async (req, res) => {
-  try {
-    const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-    const limit = Number(req.query.limit ?? 5);
-    if (!query || !Number.isInteger(limit) || limit < 1 || limit > 20) {
-      res.status(400).json({ error: 'q and a limit between 1 and 20 are required' });
-      return;
-    }
-    const results = await searchVocab(query, limit);
-    let savedIds = new Set<string>();
-    if (req.uid && results.length) {
-      const snapshots = await Promise.all(results.map(({ entry }) =>
-        db.collection('user_vocab').doc(`${req.uid}_${entry.id}`).get()
-      ));
-      savedIds = new Set(snapshots.flatMap((snapshot, index) => snapshot.exists ? [results[index].entry.id] : []));
-    }
-    res.json({
-      results: results.map(({ entry, matchType }) => ({
-        entry,
-        matchType,
-        saved: req.uid ? savedIds.has(entry.id) : null,
-      })),
-    });
-  } catch (error) {
-    console.error('[GET /api/vocab/lookup]', error);
-    res.status(500).json({ error: 'Failed to look up vocabulary' });
-  }
-});
-
-vocabRouter.get('/entries/:id', async (req, res) => {
-  try {
-    const snapshot = await db.collection('vocab_entries').doc(req.params.id).get();
-    if (!snapshot.exists || snapshot.get('deprecated') === true) {
-      res.status(404).json({ error: 'Vocabulary entry not found' });
-      return;
-    }
-    res.json({ id: snapshot.id, ...snapshot.data() });
-  } catch (error) {
-    console.error('[GET /api/vocab/entries/:id]', error);
-    res.status(500).json({ error: 'Failed to fetch vocabulary entry' });
-  }
-});
-
-vocabRouter.get('/notebook', requireAuth, async (req, res) => {
+notebookRouter.get('/notebook', async (req, res) => {
   try {
     const limitRaw = Number(req.query.limit ?? 50);
     if (!Number.isInteger(limitRaw) || limitRaw < 1 || limitRaw > 100) {
@@ -119,7 +77,7 @@ vocabRouter.get('/notebook', requireAuth, async (req, res) => {
   }
 });
 
-vocabRouter.get('/notebook/ids', requireAuth, async (req, res) => {
+notebookRouter.get('/notebook/ids', async (req, res) => {
   try {
     const snapshot = await db.collection('user_vocab').where('userId', '==', req.uid).get();
     res.json({ ids: snapshot.docs.map((doc) => doc.get('entryId')).filter((id) => typeof id === 'string') });
@@ -129,7 +87,7 @@ vocabRouter.get('/notebook/ids', requireAuth, async (req, res) => {
   }
 });
 
-vocabRouter.put('/notebook/:entryId', requireAuth, async (req, res) => {
+notebookRouter.put('/notebook/:entryId', async (req, res) => {
   try {
     const entryId = req.params.entryId;
     const entrySnapshot = await db.collection('vocab_entries').doc(entryId).get();
@@ -170,7 +128,7 @@ vocabRouter.put('/notebook/:entryId', requireAuth, async (req, res) => {
   }
 });
 
-vocabRouter.patch('/notebook/:entryId', requireAuth, async (req, res) => {
+notebookRouter.patch('/notebook/:entryId', async (req, res) => {
   try {
     if (typeof req.body?.note !== 'string') {
       res.status(400).json({ error: 'note must be a string' });
@@ -190,7 +148,7 @@ vocabRouter.patch('/notebook/:entryId', requireAuth, async (req, res) => {
   }
 });
 
-vocabRouter.delete('/notebook/:entryId', requireAuth, async (req, res) => {
+notebookRouter.delete('/notebook/:entryId', async (req, res) => {
   try {
     const ref = db.collection('user_vocab').doc(`${req.uid}_${req.params.entryId}`);
     const snapshot = await ref.get();

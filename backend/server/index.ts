@@ -1,12 +1,17 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import { adminTestsRouter, testsRouter } from './routes/tests.js';
-import { adminLessonsRouter, lessonsRouter } from './routes/lessons.js';
-import { bookmarksRouter } from './routes/bookmarks.js';
-import { attemptsRouter } from './routes/attempts.js';
-import { meRouter } from './routes/me.js';
-import { vocabRouter } from './routes/vocab.js';
+import { adminExamsRouter } from './routes/admin/exams.js';
+import { adminLessonsRouter } from './routes/admin/lessons.js';
+import { examsRouter } from './routes/public/exams.js';
+import { lessonsRouter } from './routes/public/lessons.js';
+import { vocabRouter } from './routes/public/vocab.js';
+import { bookmarksRouter, lessonBookmarkRouter, examBookmarkRouter } from './routes/me/bookmarks.js';
+import { attemptsRouter, examSubmissionRouter } from './routes/me/attempts.js';
+import { meRouter } from './routes/me/stats.js';
+import { draftsRouter } from './routes/me/drafts.js';
+import { lessonProgressRouter } from './routes/me/progress.js';
+import { notebookRouter } from './routes/me/notebook.js';
 
 const app = express();
 const PORT = process.env.PORT || process.env.SERVER_PORT || 3001;
@@ -22,12 +27,12 @@ app.get('/', (_req, res) => {
     status: 'ok',
     endpoints: [
       '/api/health',
-      '/api/tests',
-      '/api/tests/:testId',
+      '/api/exams',
+      '/api/exams/:examId',
       '/api/lessons',
       '/api/lessons/:lessonId',
-      '/api/admin/tests',
-      '/api/admin/tests/:testId',
+      '/api/admin/exams',
+      '/api/admin/exams/:examId',
       '/api/admin/lessons',
       '/api/bookmarks',
       '/api/attempts',
@@ -43,14 +48,20 @@ app.get('/api/health', (_req, res) => {
 });
 
 // ── Routes ────────────────────────────────────────────────────────────────────
-app.use('/api/tests', testsRouter);
-app.use('/api/admin/tests', adminTestsRouter);
+app.use('/api/exams', examsRouter);
+app.use('/api/admin/exams', adminExamsRouter);
+app.use('/api/exams', draftsRouter);
+app.use('/api/exams', examBookmarkRouter);
+app.use('/api/exams', examSubmissionRouter);
 app.use('/api/lessons', lessonsRouter);
 app.use('/api/admin/lessons', adminLessonsRouter);
+app.use('/api/lessons', lessonProgressRouter);
+app.use('/api/lessons', lessonBookmarkRouter);
 app.use('/api/bookmarks', bookmarksRouter);
 app.use('/api/attempts', attemptsRouter);
 app.use('/api/me', meRouter);
 app.use('/api/vocab', vocabRouter);
+app.use('/api/vocab', notebookRouter);
 
 // ── Global error handler ──────────────────────────────────────────────────────
 app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { gradeAttempt, gradeItem, normalizeAnswer } from '../../services/grading.js';
-import type { TestDoc, TestPart } from '@tiengduc/api-contracts';
+import type { ExamDoc, ExamPart } from '@tiengduc/api-contracts';
 
 const item = {
   id: 'q1',
@@ -47,12 +47,12 @@ test('productive items remain pending manual review', () => {
 });
 
 test('grades attempts from server-held keys and computes pass status', () => {
-  const testDoc: TestDoc = {
+  const examDoc: ExamDoc = {
     id: 'test-1',
-    kind: 'test',
+    kind: 'exam',
     skill: 'lesen',
     provider: 'goethe',
-    testNumber: 1,
+    examNumber: 1,
     level: 'b1',
     title: 'Test',
     description: { vi: 'Test' },
@@ -67,7 +67,7 @@ test('grades attempts from server-held keys and computes pass status', () => {
     grading: { method: 'auto', passingPercentage: 50, maxScore: 2 },
     stats: { partCount: 1, itemCount: 1, itemTypeCounts: { 'multiple-choice': 1 }, vocabCount: 0 },
   };
-  const parts: TestPart[] = [{
+  const parts: ExamPart[] = [{
     id: 'part-1',
     number: 1,
     title: 'Teil 1',
@@ -76,7 +76,7 @@ test('grades attempts from server-held keys and computes pass status', () => {
     items: [item],
   }];
   const result = gradeAttempt({
-    test: testDoc,
+    exam: examDoc,
     parts,
     keys: { contentId: 'test-1', version: 1, keys: { q1: { answer: { kind: 'choice', optionId: 'a' } } } },
     mode: 'timed',

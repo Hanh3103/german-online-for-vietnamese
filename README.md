@@ -31,11 +31,11 @@ Build and deploy each service independently:
 
 Firebase Hosting routes `/api/**` to the Cloud Run service `tiengduc-api`.
 
-## Test and lesson content API
+## Exam and lesson content API
 
-Tests and lessons are separate Firestore catalog entries. Their versioned content and answer keys are stored separately so answer keys are never included in public content responses. Tests identify the exam provider (Goethe, telc, ÖSD, or TestDaF); a lesson's optional `theme` is a topical category such as IT, cartoons, or the environment. `isProOnly` controls access independently of content topics.
+Exams and lessons are separate Firestore catalog entries. Their versioned content and answer keys are stored separately so answer keys are never included in public content responses. Exams identify the exam provider (Goethe, telc, ÖSD, or TestDaF); a lesson's optional `theme` is a topical category such as IT, cartoons, or the environment. `isProOnly` controls access independently of content topics.
 
-Users, tests, and lessons also receive sequential public codes (`U1`, `T1`, `L1`). These are returned in API responses for reference but are not displayed in the UI and do not replace Firebase UIDs or Firestore document IDs used for authorization and relationships. For an existing Firestore project, first preview and then apply the backfill before deploying code that allocates new content codes:
+Users, exams, and lessons also receive sequential public codes (`U1`, `T1`, `L1`). These are returned in API responses for reference but are not displayed in the UI and do not replace Firebase UIDs or Firestore document IDs used for authorization and relationships. For an existing Firestore project, first preview and then apply the backfill before deploying code that allocates new content codes:
 
 ```bash
 npm run backfill:public-ids --workspace backend
@@ -44,104 +44,226 @@ npm run backfill:public-ids --workspace backend -- --apply
 
 The backfill is idempotent and only adds missing `publicId` fields; it does not rename documents or rewrite references.
 
+The canonical Firestore collections for exam content are `exams`, `exam_content`,
+`exam_keys`, and `exam_drafts`.
+
 ```mermaid
 erDiagram
-    tests ||--|| test_content : "testId + version"
-    tests ||--|| test_keys : "testId + version"
-    tests ||--o{ test_drafts : "testId"
-    tests ||--o{ attempts : "testId"
-    lessons ||--|| lesson_content : "lessonId + version"
-    lessons ||--|| lesson_keys : "lessonId + version"
-    tests ||--o{ user_content_state : "kind=test"
-    lessons ||--o{ user_content_state : "kind=lesson"
-    user_content_state }o--|| user_stats : "userId"
+    exams ||--|| exam_content : "id + version"
+    exams ||--|| exam_keys : "contentId + version"
+    exams ||--o{ exam_drafts : "examId"
+    exams ||--o{ attempts : "examId"
+    lessons ||--|| lesson_content : "id + version"
+    lessons ||--|| lesson_keys : "contentId + version"
+    exams ||--o{ user_content_state : "contentId, kind=exam"
+    lessons ||--o{ user_content_state : "contentId, kind=lesson"
+    user_stats ||--o{ user_content_state : "userId"
     vocab_entries ||--o{ user_vocab : "entryId"
-    tests {
-        string id
-        string skill
-        string theme
-        string sourceName
-        string issue
-        string page
+    user_profiles ||--o{ user_stats : "userId"
+    user_profiles ||--o{ user_content_state : "userId"
+    user_profiles ||--o{ attempts : "userId"
+    user_profiles ||--o{ user_vocab : "userId"
+
+    exams {
+        string id PK
+        string publicId
+        string kind "exam"
         string level
+        string title
+        object description
+        array topics
+        object cardNote
+        object cover
+        array availableModes
+        string defaultMode
+        string skill
+        string provider
+        number examNumber
+        string setId
+        string format
+        object timing
+        object grading
+        object stats
         boolean isProOnly
         boolean isPublished
+        number version
+        string createdAt
+        string updatedAt
     }
-    test_content {
-        string testId
+    exam_content {
+        string examId PK
         number version
         array parts
     }
-    test_keys {
-        string testId
+    exam_keys {
+        string contentId PK
         number version
         object keys
         object transcripts
         object rubrics
     }
+    exam_drafts {
+        string id PK "userId_examId"
+        string userId
+        string examId
+        number examVersion
+        string mode
+        object answers
+        object responses
+        number activePartIndex
+        number currentItemIndex
+        number secondsRemaining
+        object audioPlays
+        array highlights
+        string startedAt
+        string updatedAt
+    }
+    attempts {
+        string id PK
+        string userId
+        string examId
+        number examVersion
+        string skill
+        string provider
+        string level
+        string titleSnapshot
+        string mode
+        string status
+        object score
+        boolean passed
+        array partScores
+        object results
+        object answers
+        object responses
+        number timeSpentSeconds
+        string startedAt
+        string submittedAt
+        string createdAt
+    }
     lessons {
-        string id
+        string id PK
+        string publicId
+        string kind "lesson"
+        string level
+        string title
+        object description
+        array topics
+        object cardNote
+        object cover
+        string theme
         string skill
         string track
-        string level
+        number order
+        string unitId
+        number estimatedMinutes
+        array availableModes
+        string defaultMode
+        object stats
+        boolean isProOnly
         boolean isPublished
+        number version
+        string createdAt
+        string updatedAt
     }
     lesson_content {
-        string lessonId
+        string lessonId PK
         number version
         array blocks
     }
     lesson_keys {
-        string lessonId
+        string contentId PK
         number version
         object keys
         object transcripts
         object rubrics
     }
     user_content_state {
+        string id PK "userId_kind_contentId"
         string userId
         string kind
         string contentId
+        string skill
         boolean saved
+        string savedAt
         string status
         object progress
+        object lastScore
+        number bestPercentage
+        number attemptCount
+        string lastAttemptId
+        number lastBlockIndex
+        array doneBlockIds
+        string completedAt
+        string updatedAt
     }
     user_stats {
+        string id PK "userId"
         string userId
+        string timeZone
         object dailyGoal
+        object today
         object streak
-    }
-    attempts {
-        string userId
-        string testId
-        object score
-        object answers
+        string updatedAt
     }
     vocab_entries {
-        string id
+        string id PK
         string lemma
+        array forms
+        string article
+        string plural
+        string pos
+        object meaning
         string level
+        array topics
         array examples
+        boolean deprecated
     }
     user_vocab {
+        string id PK "userId_entryId"
         string userId
         string entryId
+        string note
         array sources
+        string savedAt
+    }
+    user_profiles {
+        string id PK "userId"
+        string publicId
+        string createdAt
+        string updatedAt
+    }
+    public_id_counters {
+        string id PK "entity"
+        number nextNumber
+        string updatedAt
     }
 ```
 
 ### Routes
 
-- Catalog and content: `GET /api/tests`, `GET /api/tests/:testId`, `POST /api/tests/:testId/start`, `GET /api/lessons`, `GET /api/lessons/:lessonId`, `GET /api/lessons/:lessonId/content`
-- Practice: `POST /api/tests/:testId/check`, `POST /api/tests/:testId/submit`, `PUT /api/tests/:testId/draft`, `PUT /api/lessons/:lessonId/progress`, `POST /api/lessons/:lessonId/check`
-- Saved content/history: `GET /api/bookmarks`, `PUT /api/tests/:testId/bookmark`, `PUT /api/lessons/:lessonId/bookmark`, `GET /api/attempts`, `GET /api/attempts/:attemptId`
+- Catalog and content: `GET /api/exams`, `GET /api/exams/:examId`, `POST /api/exams/:examId/start`, `GET /api/lessons`, `GET /api/lessons/:lessonId`, `GET /api/lessons/:lessonId/content`
+- Practice: `POST /api/exams/:examId/check`, `POST /api/exams/:examId/submit`, `PUT /api/exams/:examId/draft`, `PUT /api/lessons/:lessonId/progress`, `POST /api/lessons/:lessonId/check`
+- Saved content/history: `GET /api/bookmarks`, `PUT /api/exams/:examId/bookmark`, `PUT /api/lessons/:lessonId/bookmark`, `GET /api/attempts`, `GET /api/attempts/:attemptId`
 - Vocabulary and account: `GET /api/vocab/lookup`, `/api/vocab/notebook`, `GET /api/me/stats`
-- Admin CRUD: `/api/admin/tests` and `/api/admin/lessons`; requests require a Firebase ID token with the `admin: true` custom claim. Pro-only content requires the `pro: true` custom claim.
+- Admin CRUD: `/api/admin/exams` and `/api/admin/lessons`; requests require a Firebase ID token with the `admin: true` custom claim. Pro-only content requires the `pro: true` custom claim.
 
-Routes that return test or lesson content never include answer keys. Practice checks and submissions load keys on the server. Guest submissions return a score without saving an attempt; bookmarks and lesson progress are kept in browser storage when no user token is available.
+Backend routes are organized by access boundary under `backend/server/routes/public`,
+`backend/server/routes/me`, and `backend/server/routes/admin`. Public routes serve
+published content and practice checks; `me` routes require authentication and
+derive ownership from the verified token UID; admin routes guard content
+management with the admin claim. `backend/server/index.ts` mounts these routers
+at `/api/exams`, `/api/admin/exams`, and the corresponding lesson prefixes.
+Shared content-loading logic belongs in
+`backend/server/services`, not in another route module.
+
+Routes that return exam or lesson content never include answer keys. Practice checks and submissions load keys on the server. Guest submissions return a score without saving an attempt; bookmarks and lesson progress are kept in browser storage when no user token is available.
 
 ## Seeding content
 
-`npm run seed` validates and previews the conversion from backend-owned seed content. It is a dry run by default. Use `npm run seed -- --apply` only when Firebase credentials and the target project have been checked; the script rejects conflicting or legacy-shaped documents rather than overwriting them. The seed data lives under `backend/server/scripts` and is not included in the frontend bundle.
+`npm run seed` validates and previews the conversion from backend-owned seed content. It is a dry run by default. Use `npm run seed -- --apply` only when Firebase credentials and the target project have been checked; the script rejects conflicting or legacy-shaped documents rather than overwriting them. the seed data lives under `backend/server/scripts` and is not included in the frontend bundle. `seedContent.ts` is the active seeder; `seedData.ts` provides its fixtures and legacy input types, and `seedDictionary.ts` supplies vocabulary entries. The old flat-schema `seedTests.ts` seeder was removed to prevent writing legacy records.
+
+One-off database migrations live in `backend/server/scripts/migrations`. Keep them available until all deployment environments are confirmed migrated; do not remove them based on a run against only one environment.
+
+To add just one reading exam, preview it with `npm run seed --workspace backend -- --exam-id=goethe-b1-test-2`, then apply with `npm run seed --workspace backend -- --exam-id=goethe-b1-test-2 --apply`. This writes only that test's catalog, content, and answer-key documents, and advances the test public-ID counter as needed.
 
 For audio stored in Firebase Storage, set `FIREBASE_STORAGE_BUCKET` in `.env.server` and use a Storage path in the content stimulus. Avoid putting answer keys, transcript text, or private source files in public catalog records.

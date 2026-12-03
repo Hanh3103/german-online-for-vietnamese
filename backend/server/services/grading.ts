@@ -3,9 +3,9 @@ import type {
   ProductiveResponse,
   Provider,
   Skill,
-  TestDoc,
-  TestItem,
-  TestPart,
+  ExamDoc,
+  ExamItem,
+  ExamPart,
 } from '@tiengduc/api-contracts';
 import type { AnswerKeysDoc, AttemptDoc, ItemKey } from '../models/content.js';
 
@@ -19,7 +19,7 @@ export function normalizeAnswer(value: string): string {
   return value.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('de-DE');
 }
 
-export function gradeItem(item: TestItem, answer: string | undefined, key: ItemKey | undefined): ItemGrade {
+export function gradeItem(item: ExamItem, answer: string | undefined, key: ItemKey | undefined): ItemGrade {
   if (!key || item.type === 'writing' || item.type === 'speaking') {
     return { correct: null, points: 0 };
   }
@@ -48,8 +48,8 @@ export function gradeItem(item: TestItem, answer: string | undefined, key: ItemK
 }
 
 export function gradeAttempt(input: {
-  test: TestDoc;
-  parts: TestPart[];
+  exam: ExamDoc;
+  parts: ExamPart[];
   keys: AnswerKeysDoc;
   mode: ContentMode;
   answers: Record<string, string>;
@@ -94,16 +94,16 @@ export function gradeAttempt(input: {
   const startedAt = now.toISOString();
   const attempt: Omit<AttemptDoc, 'userId'> & { userId?: string } = {
     ...(input.userId ? { userId: input.userId } : {}),
-    testId: input.test.id,
-    testVersion: input.test.version,
-    skill: input.test.skill as Skill,
-    provider: input.test.provider as Provider,
-    level: input.test.level,
-    titleSnapshot: input.test.title,
+    examId: input.exam.id,
+    examVersion: input.exam.version,
+    skill: input.exam.skill as Skill,
+    provider: input.exam.provider as Provider,
+    level: input.exam.level,
+    titleSnapshot: input.exam.title,
     mode: input.mode,
     status: pending ? 'pending-review' : 'graded',
     score: { raw, max, percentage },
-    passed: pending ? null : percentage >= input.test.grading.passingPercentage,
+    passed: pending ? null : percentage >= input.exam.grading.passingPercentage,
     partScores,
     results,
     answers: input.answers,

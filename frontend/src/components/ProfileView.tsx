@@ -4,7 +4,7 @@ import type { User } from 'firebase/auth';
 
 interface ProfileViewProps {
   streakCount: number;
-  totalCompletedTests: number;
+  totalCompletedExams: number;
   hasAccountData: boolean;
   user: User | null;
   authReady: boolean;
@@ -18,7 +18,7 @@ interface ProfileViewProps {
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
   streakCount,
-  totalCompletedTests,
+  totalCompletedExams,
   hasAccountData,
   user,
   authReady,
@@ -31,7 +31,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 }) => (
   <ProfileContent
     streakCount={streakCount}
-    totalCompletedTests={totalCompletedTests}
+    totalCompletedExams={totalCompletedExams}
     hasAccountData={hasAccountData}
     user={user}
     authReady={authReady}
@@ -46,7 +46,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
 function ProfileContent({
   streakCount,
-  totalCompletedTests,
+  totalCompletedExams,
   hasAccountData,
   user,
   authReady,
@@ -211,7 +211,7 @@ function ProfileContent({
             <span className="font-mono text-xs text-[#918ea0]">Đề đã luyện</span>
             <span className="mt-2 flex items-center gap-2 text-xl font-black text-[#f4f0ff]">
               <CheckCircle className="h-5 w-5 text-[#9382ff]" />
-              {totalCompletedTests} đề
+              {totalCompletedExams} đề
             </span>
           </div>
         </div>

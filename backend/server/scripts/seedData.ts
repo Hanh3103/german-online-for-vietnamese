@@ -1,4 +1,126 @@
-import type { ExamTest, VocabItem, HearingLesson } from './seedTypes.js';
+export type ExamSkill = 'lesen' | 'hoeren' | 'schreiben' | 'sprechen';
+export type ExamProvider = 'goethe' | 'telc' | 'oesd' | 'testdaf';
+export type ExamContentType = 'exam' | 'practice';
+export type ExamLevel = 'a1' | 'a2' | 'b1' | 'b2' | 'c1';
+
+export interface QuestionOption {
+  id: string;
+  label: string;
+  text: string;
+}
+
+export interface ExamQuestion {
+  id: string;
+  number: number;
+  questionText: string;
+  questionType?: 'multiple-choice' | 'fill-in';
+  options?: QuestionOption[];
+  correctAnswerId?: string;
+  correctAnswerText?: string;
+  acceptedAnswers?: string[];
+  wordBank?: string[];
+  blankPlaceholder?: string;
+  explanation: string;
+  highlightInText?: string;
+  vocabHighlights?: { word: string; meaning: string }[];
+}
+
+export interface ExamPart {
+  partNumber: number;
+  partTitle: string;
+  instructions: string;
+  readingPassage?: string;
+  audioScript?: string;
+  audioUrl?: string;
+  audioStoragePath?: string;
+  questions: ExamQuestion[];
+  writingTasks?: {
+    id: string;
+    prompt: string;
+    instructions?: string;
+    preparationTimeSeconds?: number;
+    responseTimeSeconds?: number;
+    minimumWords?: number;
+    maximumWords?: number;
+  }[];
+  speakingTasks?: {
+    id: string;
+    prompt: string;
+    instructions?: string;
+    preparationTimeSeconds?: number;
+    responseTimeSeconds?: number;
+    minimumWords?: number;
+    maximumWords?: number;
+  }[];
+  responseGuidance?: string;
+  rubric?: { id: string; title: string; description: string; maxPoints: number }[];
+}
+
+export interface ExamSeedRecord {
+  id: string;
+  title: string;
+  theme?: ExamProvider;
+  provider?: ExamProvider;
+  skill?: ExamSkill;
+  contentType?: ExamContentType;
+  badge: 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
+  level: ExamLevel;
+  description: string;
+  durationMinutes: number;
+  questionsCount: number;
+  status: 'in-progress' | 'completed' | 'not-started';
+  progressPercentage?: number;
+  answeredQuestions?: number;
+  totalQuestions?: number;
+  scoreAchieved?: number;
+  maxScore?: number;
+  saved: boolean;
+  savedDate?: string;
+  targetScoreText: string;
+  parts: ExamPart[];
+}
+
+export interface VocabItem {
+  id: string;
+  entryId?: string;
+  word: string;
+  article: 'der' | 'die' | 'das' | '';
+  plural: string;
+  meaningVi: string;
+  exampleDe: string;
+  exampleVi: string;
+  level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
+  topic: string;
+  bookmarked: boolean;
+}
+
+export interface HearingSentence {
+  id: string;
+  number: number;
+  timeRange: string;
+  germanText: string;
+  phonetic: string;
+  vietnameseMeaning: string;
+  vocab?: { word: string; meaning: string }[];
+}
+
+export interface HearingLesson {
+  id: string;
+  level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
+  title: string;
+  description: string;
+  duration: string;
+  questionsCount: number;
+  type: 'VIDEO' | 'AUDIO';
+  status: 'in-progress' | 'not-started' | 'completed';
+  saved?: boolean;
+  color: string;
+  completedModes: number;
+  totalModes: number;
+  target: string;
+  category?: string;
+  sentences?: HearingSentence[];
+}
 
 export const INITIAL_HEARING_LESSONS: HearingLesson[] = [
   {
@@ -483,7 +605,7 @@ export const INITIAL_HEARING_LESSONS: HearingLesson[] = [
   }
 ];
 
-export const INITIAL_HOEREN_TESTS: ExamTest[] = [
+export const INITIAL_HOEREN_EXAMS: ExamSeedRecord[] = [
   {
     id: 'goethe-b1-hoeren-test-1',
     title: 'Goethe-Zertifikat B1 - Hören Test 1',
@@ -888,7 +1010,7 @@ Achtung liebe Kundinnen und Kunden: In der Kinderabteilung im zweiten Stock such
   }
 ];
 
-export const INITIAL_TESTS: ExamTest[] = [
+export const INITIAL_EXAMS: ExamSeedRecord[] = [
   {
     id: 'goethe-b1-test-1',
     title: 'Goethe-Zertifikat B1 - Lesen Test 1',
@@ -1054,6 +1176,103 @@ Einzelhändler äußerten zunächst gemischte Reaktionen. Während Modegeschäft
     ]
   },
 
+    {
+      id: 'goethe-b1-test-2',
+      title: 'Goethe-Zertifikat B1 - Lesen Test 2',
+      provider: 'goethe',
+      skill: 'lesen',
+      badge: 'B1',
+      level: 'b1',
+      description: 'Leseverstehen auf B1-Niveau zum Thema Reparatur und Nachhaltigkeit im Alltag.',
+      durationMinutes: 20,
+      questionsCount: 5,
+      status: 'not-started',
+      saved: false,
+      targetScoreText: 'Ziel: mindestens 4 von 5 Punkten',
+      parts: [
+        {
+          partNumber: 1,
+          partTitle: 'Teil 1: Eine offene Werkstatt im Viertel',
+          instructions: 'Lesen Sie den Text und wählen Sie bei jeder Aufgabe die richtige Lösung.',
+          readingPassage: `Reparieren statt wegwerfen: Werkstatt im Westend
+
+Seit drei Monaten gibt es im Leipziger Stadtteil Westend eine offene Reparaturwerkstatt. Sie befindet sich in einer ehemaligen Postfiliale in der Lindenstraße. Jeden ersten Samstag im Monat können Besucherinnen und Besucher zwischen 10 und 14 Uhr mit kaputten Alltagsgegenständen vorbeikommen.
+
+Ehrenamtliche Helferinnen und Helfer unterstützen bei der Reparatur von kleinen Elektrogeräten, Fahrrädern und Kleidung. Die Arbeit kostet nichts. Wenn ein Ersatzteil gebraucht wird, bezahlen die Besucherinnen und Besucher nur den Einkaufspreis. Werkzeug ist vor Ort vorhanden.
+
+Eine Anmeldung ist nicht nötig. Wer sich vorher über die Internetseite anmeldet, hilft dem Team jedoch bei der Planung. Besonders bei Geräten mit Akku sollte man auch das Ladegerät oder das passende Kabel mitbringen, damit die Helfer den Fehler besser finden können.
+
+Große Haushaltsgeräte wie Waschmaschinen oder Kühlschränke werden nicht repariert. Dafür ist der Raum zu klein, und für solche Arbeiten braucht man besondere Geräte. Das Team hofft, dass die Werkstatt trotzdem dazu beiträgt, weniger Dinge wegzuwerfen und Menschen aus der Nachbarschaft zusammenzubringen.`,
+          questions: [
+            {
+              id: 'gb1-2-q1',
+              number: 1,
+              questionText: 'Wo befindet sich die Reparaturwerkstatt?',
+              options: [
+                { id: 'gb1-2-q1-a', label: 'A', text: 'In einer ehemaligen Postfiliale in der Lindenstraße.' },
+                { id: 'gb1-2-q1-b', label: 'B', text: 'In einem großen Elektrogeschäft im Stadtzentrum.' },
+                { id: 'gb1-2-q1-c', label: 'C', text: 'In einer Schule im Leipziger Stadtteil Westend.' }
+              ],
+              correctAnswerId: 'gb1-2-q1-a',
+              explanation: 'Đáp án A đúng: xưởng sửa chữa nằm trong một bưu điện cũ trên phố Lindenstraße.',
+              highlightInText: 'Sie befindet sich in einer ehemaligen Postfiliale in der Lindenstraße.'
+            },
+            {
+              id: 'gb1-2-q2',
+              number: 2,
+              questionText: 'Was gilt für die Anmeldung?',
+              options: [
+                { id: 'gb1-2-q2-a', label: 'A', text: 'Man muss mindestens eine Woche vorher anrufen.' },
+                { id: 'gb1-2-q2-b', label: 'B', text: 'Eine Anmeldung ist freiwillig, hilft dem Team aber bei der Planung.' },
+                { id: 'gb1-2-q2-c', label: 'C', text: 'Nur angemeldete Personen dürfen die Werkstatt besuchen.' }
+              ],
+              correctAnswerId: 'gb1-2-q2-b',
+              explanation: 'Đáp án B đúng: không bắt buộc đăng ký trước, nhưng thông báo qua trang web sẽ giúp nhóm chuẩn bị.',
+              highlightInText: 'Eine Anmeldung ist nicht nötig. Wer sich vorher über die Internetseite anmeldet, hilft dem Team jedoch bei der Planung.'
+            },
+            {
+              id: 'gb1-2-q3',
+              number: 3,
+              questionText: 'Was sollte man bei einem Gerät mit Akku mitbringen?',
+              options: [
+                { id: 'gb1-2-q3-a', label: 'A', text: 'Eine neue Batterie.' },
+                { id: 'gb1-2-q3-b', label: 'B', text: 'Die Rechnung des Geräts.' },
+                { id: 'gb1-2-q3-c', label: 'C', text: 'Das Ladegerät oder das passende Kabel.' }
+              ],
+              correctAnswerId: 'gb1-2-q3-c',
+              explanation: 'Đáp án C đúng: văn bản khuyên mang theo bộ sạc hoặc dây cáp phù hợp.',
+              highlightInText: 'Besonders bei Geräten mit Akku sollte man auch das Ladegerät oder das passende Kabel mitbringen'
+            },
+            {
+              id: 'gb1-2-q4',
+              number: 4,
+              questionText: 'Wie viel kostet die Hilfe der Ehrenamtlichen?',
+              options: [
+                { id: 'gb1-2-q4-a', label: 'A', text: 'Die Hilfe ist kostenlos; Ersatzteile bezahlt man zum Einkaufspreis.' },
+                { id: 'gb1-2-q4-b', label: 'B', text: 'Für jede Reparatur gibt es einen festen Preis.' },
+                { id: 'gb1-2-q4-c', label: 'C', text: 'Die Besucher bezahlen nur, wenn die Reparatur nicht gelingt.' }
+              ],
+              correctAnswerId: 'gb1-2-q4-a',
+              explanation: 'Đáp án A đúng: công sửa chữa miễn phí, khách chỉ trả tiền linh kiện theo giá mua.',
+              highlightInText: 'Die Arbeit kostet nichts. Wenn ein Ersatzteil gebraucht wird, bezahlen die Besucherinnen und Besucher nur den Einkaufspreis.'
+            },
+            {
+              id: 'gb1-2-q5',
+              number: 5,
+              questionText: 'Warum repariert das Team keine Waschmaschinen?',
+              options: [
+                { id: 'gb1-2-q5-a', label: 'A', text: 'Weil dafür der Platz und besondere Geräte fehlen.' },
+                { id: 'gb1-2-q5-b', label: 'B', text: 'Weil Besucher keine Haushaltsgeräte mitbringen dürfen.' },
+                { id: 'gb1-2-q5-c', label: 'C', text: 'Weil es keine freiwilligen Helfer gibt.' }
+              ],
+              correctAnswerId: 'gb1-2-q5-a',
+              explanation: 'Đáp án A đúng: phòng quá nhỏ và cần thiết bị chuyên dụng cho đồ gia dụng lớn.',
+              highlightInText: 'Dafür ist der Raum zu klein, und für solche Arbeiten braucht man besondere Geräte.'
+            }
+          ]
+        }
+      ]
+    },
     {
     id: 'goethe-a2-test-1',
     title: 'Goethe-Zertifikat A2 - Lesen Test 1',
@@ -1314,7 +1533,7 @@ In der Diskussion um die globale Dekarbonisierung gilt grüner Wasserstoff als S
     ]
   }
 ,
-  ...INITIAL_HOEREN_TESTS
+  ...INITIAL_HOEREN_EXAMS
 ];
 
 export const INITIAL_VOCAB: VocabItem[] = [

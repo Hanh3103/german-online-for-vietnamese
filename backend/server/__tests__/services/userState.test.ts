@@ -7,9 +7,9 @@ test('builds deterministic state ids for each user and content kind', () => {
 });
 
 test('derives test state from draft and attempt history', () => {
-  assert.equal(deriveContentStatus('test', { attemptCount: 0 }, true), 'in-progress');
-  assert.equal(deriveContentStatus('test', { attemptCount: 1 }, false), 'completed');
-  assert.equal(deriveContentStatus('test', undefined), 'not-started');
+  assert.equal(deriveContentStatus('exam', { attemptCount: 0 }, true), 'in-progress');
+  assert.equal(deriveContentStatus('exam', { attemptCount: 1 }, false), 'completed');
+  assert.equal(deriveContentStatus('exam', undefined), 'not-started');
 });
 
 test('derives lesson status from completed blocks and serializes progress', () => {

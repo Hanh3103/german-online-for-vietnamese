@@ -4,7 +4,7 @@ import type { UserStatsDoc } from '../models/content.js';
 const defaultStats = (userId: string, timeZone: string, day: string, now: Date): UserStatsDoc => ({
   userId,
   timeZone,
-  dailyGoal: { count: 1, countsFrom: ['test', 'lesson'] },
+  dailyGoal: { count: 1, countsFrom: ['exam', 'lesson'] },
   today: { day, completedKeys: [] },
   streak: { current: 0, longest: 0 },
   updatedAt: now.toISOString(),

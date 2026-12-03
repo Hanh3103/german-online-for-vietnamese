@@ -4,12 +4,12 @@ import { ExamAttemptRecord } from '../types';
 
 interface HistoryViewProps {
   historyList: ExamAttemptRecord[];
-  onRetryTest: (testId: string) => void;
+  onRetryExam: (examId: string) => void;
 }
 
 export const HistoryView: React.FC<HistoryViewProps> = ({
   historyList,
-  onRetryTest,
+  onRetryExam,
 }) => {
   return (
     <div className="space-y-6">
@@ -38,7 +38,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
                 <div>
                   <h4 className="text-sm font-bold text-[#f4f0ff] font-display">
-                    {record.testTitle}
+                    {record.examTitle}
                   </h4>
                   <div className="flex items-center gap-3 text-xs text-[#918ea0] mt-1 font-mono">
                     <span>📅 {record.date}</span>
@@ -74,7 +74,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 </div>
 
                 <button
-                  onClick={() => onRetryTest(record.testId)}
+                  onClick={() => onRetryExam(record.examId)}
                   className="p-2 rounded-lg bg-[#10093a] hover:bg-[#1a0f5a] text-[#9382ff] border border-[#9382ff]/20 text-xs font-bold transition-all cursor-pointer"
                   title="Làm lại đề này"
                 >

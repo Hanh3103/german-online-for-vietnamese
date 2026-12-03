@@ -23,8 +23,7 @@
     "lint": "npm run lint --workspace frontend && npm run lint --workspace backend",
     "seed": "npm run seed --workspace backend",
     "test": "npm run test --workspace backend",
-    "test:server": "npm run test --workspace backend",
-    "migrate:tests": "npm run migrate:tests --workspace backend"
+    "test:server": "npm run test --workspace backend"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

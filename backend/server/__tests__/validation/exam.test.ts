@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TestValidationError, validateTestDocument } from '../../validation/tests.js';
+import { ExamValidationError, validateExamDocument } from '../../validation/exam.js';
 
-const baseTest = {
+const baseExam = {
   contentType: 'practice',
   skill: 'lesen',
   level: 'b1',
@@ -20,8 +20,8 @@ const multipleChoiceQuestion = {
 };
 
 test('validates a published Lesen part with a passage and questions', () => {
-  const record = validateTestDocument({
-    ...baseTest,
+  const record = validateExamDocument({
+    ...baseExam,
     parts: [
       {
         readingPassage: 'Ein kurzer deutscher Text.',
@@ -38,20 +38,20 @@ test('validates a published Lesen part with a passage and questions', () => {
 test('requires audio for a published Hören part', () => {
   assert.throws(
     () =>
-      validateTestDocument({
-        ...baseTest,
+      validateExamDocument({
+        ...baseExam,
         skill: 'hoeren',
         parts: [{ questions: [multipleChoiceQuestion] }],
       }),
     (error: unknown) =>
-      error instanceof TestValidationError &&
+      error instanceof ExamValidationError &&
       error.message.includes('audioUrl or audioStoragePath')
   );
 });
 
 test('accepts a published Hören part with audio and questions', () => {
-  const record = validateTestDocument({
-    ...baseTest,
+  const record = validateExamDocument({
+    ...baseExam,
     skill: 'hoeren',
     theme: 'goethe',
     sourceType: 'magazine',
@@ -73,8 +73,8 @@ test('accepts a published Hören part with audio and questions', () => {
 });
 
 test('allows an unpublished Hören draft before an audio asset is attached', () => {
-  const record = validateTestDocument({
-    ...baseTest,
+  const record = validateExamDocument({
+    ...baseExam,
     skill: 'hoeren',
     isPublished: false,
     parts: [{ partTitle: 'Teil 1' }],
@@ -85,8 +85,8 @@ test('allows an unpublished Hören draft before an audio asset is attached', () 
 });
 
 test('validates published Schreiben tasks without requiring multiple-choice questions', () => {
-  const record = validateTestDocument({
-    ...baseTest,
+  const record = validateExamDocument({
+    ...baseExam,
     skill: 'schreiben',
     parts: [
       {
@@ -102,9 +102,9 @@ test('validates published Schreiben tasks without requiring multiple-choice ques
 
 test('rejects client-supplied audit fields', () => {
   assert.throws(
-    () => validateTestDocument({ ...baseTest, createdBy: 'untrusted-user' }),
+    () => validateExamDocument({ ...baseExam, createdBy: 'untrusted-user' }),
     (error: unknown) =>
-      error instanceof TestValidationError &&
+      error instanceof ExamValidationError &&
       error.message.includes('createdBy cannot be set by the client')
   );
 });

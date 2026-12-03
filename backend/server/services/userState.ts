@@ -25,7 +25,7 @@ export function deriveContentStatus(
   state?: Partial<UserContentStateDoc>,
   hasDraft = false
 ): UserContentStateDoc['status'] {
-  if (kind === 'test') {
+  if (kind === 'exam') {
     if (hasDraft) return 'in-progress';
     return (state?.attemptCount ?? 0) > 0 ? 'completed' : 'not-started';
   }

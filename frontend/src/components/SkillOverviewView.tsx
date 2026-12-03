@@ -22,7 +22,7 @@ import {
   ShieldCheck,
   Award,
 } from 'lucide-react';
-import { ExamTest, HearingLesson, HearingSentence } from '../types';
+import { ExamViewModel, HearingLesson, HearingSentence } from '../types';
 import { HearingModeTabs, HearingMode } from './HearingModeTabs';
 import { HearingModeSelection } from './HearingModeSelection';
 import type { LessonDoc, UserContentStateView } from '@tiengduc/api-contracts';
@@ -31,8 +31,8 @@ import { LessonsCatalogView } from './LessonsCatalogView';
 type CatalogLesson = LessonDoc & { user: UserContentStateView | null };
 
 interface SkillOverviewViewProps {
-  hoerenTests?: ExamTest[];
-  onStartExamTest?: (test: ExamTest) => void;
+  hoerenExams?: ExamViewModel[];
+  onStartExam?: (exam: ExamViewModel) => void;
   hearingLessons?: HearingLesson[];
   strategyLessons?: CatalogLesson[];
   onOpenLesson?: (lessonId: string) => void;
@@ -42,8 +42,8 @@ interface SkillOverviewViewProps {
 }
 
 export const SkillOverviewView: React.FC<SkillOverviewViewProps> = ({
-  hoerenTests = [],
-  onStartExamTest,
+  hoerenExams = [],
+  onStartExam,
   hearingLessons = [],
   strategyLessons = [],
   onOpenLesson,
@@ -1039,7 +1039,7 @@ export const SkillOverviewView: React.FC<SkillOverviewViewProps> = ({
                   : 'text-[#918ea0] hover:text-[#f4f0ff]'
               }`}
             >
-              <span>Đề thi thử Hören ({hoerenTests.length} đề)</span>
+              <span>Đề thi thử Hören ({hoerenExams.length} đề)</span>
             </button>
 
             <button
@@ -1071,7 +1071,7 @@ export const SkillOverviewView: React.FC<SkillOverviewViewProps> = ({
                       ĐỀ THI MẪU GOETHE &amp; TELC
                     </span>
                     <span className="text-[11px] text-emerald-400 font-mono font-medium">
-                      ✓ Có sẵn {hoerenTests.length} bộ đề thi thử
+                      ✓ Có sẵn {hoerenExams.length} bộ đề thi thử
                     </span>
                   </div>
                   <h3 className="text-sm sm:text-base font-bold text-[#f4f0ff] mt-1 font-display">
@@ -1343,28 +1343,28 @@ export const SkillOverviewView: React.FC<SkillOverviewViewProps> = ({
               </div>
             </div>
 
-            {hoerenTests.length > 0 ? (
+            {hoerenExams.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {hoerenTests.map((test) => (
+                {hoerenExams.map((exam) => (
                   <div
-                    key={test.id}
+                    key={exam.id}
                     className="reflect-panel rounded-2xl p-6 border border-[#9382ff]/20 flex flex-col justify-between gap-4 hover:border-[#9382ff]/50 transition-all shadow-xl"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="px-2.5 py-0.5 rounded-full bg-[#5046e4]/30 text-[#c8bfff] font-mono text-[11px] font-bold uppercase">
-                          {(test.theme ?? test.provider ?? 'goethe').toUpperCase()} · {test.badge}
+                          {(exam.theme ?? exam.provider ?? 'goethe').toUpperCase()} · {exam.badge}
                         </span>
                         <span className="text-xs text-[#918ea0] font-mono">
-                          ⏱ {test.durationMinutes} phút · {test.questionsCount} câu hỏi
+                          ⏱ {exam.durationMinutes} phút · {exam.questionsCount} câu hỏi
                         </span>
                       </div>
 
                       <h3 className="text-base sm:text-lg font-bold text-[#f4f0ff] mt-3 font-display">
-                        {test.title}
+                        {exam.title}
                       </h3>
                       <p className="text-xs text-[#a8a6b7] mt-1.5 leading-relaxed line-clamp-3">
-                        {test.description}
+                        {exam.description}
                       </p>
 
                       <div className="mt-4 rounded-xl bg-[#10093a]/60 p-3 border border-[#9382ff]/10">
@@ -1372,7 +1372,7 @@ export const SkillOverviewView: React.FC<SkillOverviewViewProps> = ({
                           CÁC PHẦN THI (TEILE):
                         </span>
                         <div className="mt-1.5 space-y-1">
-                          {test.parts.map((p) => (
+                          {exam.parts.map((p) => (
                             <div key={p.partNumber} className="text-xs text-[#e3e0f3] flex items-center gap-1.5">
                               <span className="text-[#9382ff] font-bold font-mono">▸</span>
                               <span>{p.partTitle}</span>
@@ -1387,12 +1387,12 @@ export const SkillOverviewView: React.FC<SkillOverviewViewProps> = ({
 
                     <div className="border-t border-[#9382ff]/10 pt-4 flex items-center justify-between gap-3">
                       <span className="text-xs font-mono text-[#9382ff]">
-                        {test.targetScoreText}
+                        {exam.targetScoreText}
                       </span>
 
                       <button
                         type="button"
-                        onClick={() => onStartExamTest?.(test)}
+                        onClick={() => onStartExam?.(exam)}
                         className="rounded-xl bg-gradient-to-r from-[#5046e4] to-[#9382ff] px-5 py-2.5 text-xs font-bold text-white shadow-[0_0_15px_rgba(147,130,255,0.35)] hover:opacity-95 transition-all cursor-pointer flex items-center gap-1.5"
                       >
                         <Play className="w-3.5 h-3.5 ml-0.5" />

@@ -32,10 +32,10 @@ export interface AnswerKeysDoc {
   rubrics?: Record<string, Rubric>;
 }
 
-export interface TestDraftDoc {
+export interface ExamDraftDoc {
   userId: string;
-  testId: string;
-  testVersion: number;
+  examId: string;
+  examVersion: number;
   mode: ContentMode;
   answers: Record<string, string>;
   responses?: Record<string, ProductiveResponse>;

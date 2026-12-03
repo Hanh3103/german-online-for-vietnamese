@@ -1,4 +1,4 @@
-export type ContentKind = 'test' | 'lesson';
+export type ContentKind = 'exam' | 'lesson';
 export type Skill = 'lesen' | 'hoeren' | 'schreiben' | 'sprechen';
 export type Provider = 'goethe' | 'telc' | 'oesd' | 'testdaf';
 export type Level = 'a1' | 'a2' | 'b1' | 'b2' | 'c1';
@@ -11,8 +11,8 @@ export type ItemType =
   | 'fill-in'
   | 'writing'
   | 'speaking';
-export type TestFormat = 'full-simulation' | 'section-practice' | 'mini-test';
-export type TestTimingKind = 'countdown' | 'audio-paced' | 'per-task';
+export type ExamFormat = 'full-simulation' | 'section-practice' | 'mini-test';
+export type ExamTimingKind = 'countdown' | 'audio-paced' | 'per-task';
 export type LessonTrack = 'strategy' | 'vocabulary' | 'grammar' | 'culture';
 
 export interface CatalogBase {
@@ -66,7 +66,7 @@ interface ItemBase {
   stimulusId?: string;
 }
 
-export type TestItem =
+export type ExamItem =
   | (ItemBase & { type: 'multiple-choice'; options: ChoiceOption[] })
   | (ItemBase & { type: 'true-false' })
   | (ItemBase & { type: 'matching'; poolId: string })
@@ -85,15 +85,15 @@ export type TestItem =
       responseSeconds: number;
     });
 
-export interface TestDoc extends CatalogBase {
-  kind: 'test';
+export interface ExamDoc extends CatalogBase {
+  kind: 'exam';
   skill: Skill;
   provider: Provider;
-  testNumber: number;
+  examNumber: number;
   setId?: string;
-  format: TestFormat;
+  format: ExamFormat;
   timing: {
-    kind: TestTimingKind;
+    kind: ExamTimingKind;
     durationMinutes: number;
     allowPause: boolean;
     navigation: 'free' | 'sequential';
@@ -113,10 +113,10 @@ export interface TestDoc extends CatalogBase {
   };
 }
 
-export interface TestFrontendView {
+export interface ExamFrontendView {
   id: string;
   publicId?: string;
-  kind: 'test';
+  kind: 'exam';
   level: Level;
   title: string;
   description: LocalizedText;
@@ -130,13 +130,13 @@ export interface TestFrontendView {
   targetScore?: number;
 }
 
-export interface TestContentDoc {
-  testId: string;
+export interface ExamContentDoc {
+  examId: string;
   version: number;
-  parts: TestPart[];
+  parts: ExamPart[];
 }
 
-export interface TestPart {
+export interface ExamPart {
   id: string;
   number: number;
   title: string;
@@ -144,7 +144,7 @@ export interface TestPart {
   stimuli: Stimulus[];
   pacing?: { prepSeconds: number; answerSeconds: number };
   optionPools?: Record<string, ChoiceOption[]>;
-  items: TestItem[];
+  items: ExamItem[];
 }
 
 export interface ProductiveResponse {
@@ -162,8 +162,8 @@ export interface AttemptResult {
 }
 
 export interface AttemptView {
-  testId: string;
-  testVersion: number;
+  examId: string;
+  examVersion: number;
   skill: Skill;
   provider: Provider;
   level: Level;
@@ -203,7 +203,7 @@ export type LessonBlock =
   | { id: string; type: 'tip'; body: LocalizedText }
   | { id: string; type: 'vocab'; entryIds: string[] }
   | { id: string; type: 'media'; stimulus: Stimulus }
-  | { id: string; type: 'exercise'; stimuli?: Stimulus[]; items: TestItem[] };
+  | { id: string; type: 'exercise'; stimuli?: Stimulus[]; items: ExamItem[] };
 
 export interface UserContentStateView {
   status: 'not-started' | 'in-progress' | 'completed';
@@ -239,6 +239,6 @@ export interface VocabSource {
   sentence?: string;
 }
 
-export type CatalogItem = (TestFrontendView | LessonDoc) & {
+export type CatalogItem = (ExamFrontendView | LessonDoc) & {
   user: UserContentStateView | null;
 };

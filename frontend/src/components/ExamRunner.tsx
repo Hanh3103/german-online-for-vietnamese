@@ -3,36 +3,36 @@ import { ArrowLeft, ArrowRight, Check, Clock, Eye, EyeOff, Loader2, Send, Volume
 import type {
   ContentMode,
   ProductiveResponse,
-  TestContentDoc,
-  TestFrontendView,
-  TestItem,
+  ExamContentDoc,
+  ExamFrontendView,
+  ExamItem,
   VocabEntry,
 } from '@tiengduc/api-contracts';
 import type { VocabItem } from '../types';
 import {
-  checkTestAnswer,
+  checkExamAnswer,
   getApiToken,
-  getTestTranscripts,
-  saveTestDraft,
+  getExamTranscripts,
+  saveExamDraft,
   saveVocabulary,
   searchVocabulary,
-  submitTest,
+  submitExam,
 } from '../lib/api';
 import { WordLookupModal, type WordLookupData } from './WordLookupModal';
 
-interface TestRunnerProps {
-  test: TestFrontendView;
-  content: TestContentDoc;
+interface ExamRunnerProps {
+  exam: ExamFrontendView;
+  content: ExamContentDoc;
   draft: Record<string, unknown> | null;
   glossary: Record<string, VocabEntry>;
   mode: ContentMode;
   onExit: () => void;
-  onCompleted: (response: Awaited<ReturnType<typeof submitTest>>) => void;
+  onCompleted: (response: Awaited<ReturnType<typeof submitExam>>) => void;
   onSaveVocab?: (vocab: Omit<VocabItem, 'id'>) => void;
   onShowToast: (message: string) => void;
 }
 
-type FlatItem = { item: TestItem; partIndex: number };
+type FlatItem = { item: ExamItem; partIndex: number };
 type CheckResult = { correct: boolean; correctAnswer?: string; explanation?: { vi: string } };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -64,8 +64,8 @@ function vocabItem(entry: VocabEntry): Omit<VocabItem, 'id'> {
   };
 }
 
-export const TestRunner: React.FC<TestRunnerProps> = ({
-  test,
+export const ExamRunner: React.FC<ExamRunnerProps> = ({
+  exam,
   content,
   draft,
   glossary,
@@ -89,7 +89,7 @@ export const TestRunner: React.FC<TestRunnerProps> = ({
     typeof draft?.currentItemIndex === 'number' ? Math.min(draft.currentItemIndex, Math.max(0, flatItems.length - 1)) : 0
   );
   const [secondsRemaining, setSecondsRemaining] = useState(
-    typeof draft?.secondsRemaining === 'number' ? draft.secondsRemaining : test.durationMinutes * 60
+    typeof draft?.secondsRemaining === 'number' ? draft.secondsRemaining : exam.durationMinutes * 60
   );
   const [audioPlays, setAudioPlays] = useState(
     isRecord(draft?.audioPlays)
@@ -119,7 +119,7 @@ export const TestRunner: React.FC<TestRunnerProps> = ({
     ? part?.stimuli.find((candidate) => candidate.id === item.stimulusId)
     : part?.stimuli.find((candidate) => candidate.type === 'text') ?? part?.stimuli[0];
   const timed = mode === 'timed';
-  const sequential = test.navigation === 'sequential';
+  const sequential = exam.navigation === 'sequential';
 
   const finish = async () => {
     if (submittedRef.current || isSubmitting) return;
@@ -128,9 +128,9 @@ export const TestRunner: React.FC<TestRunnerProps> = ({
     setError('');
     try {
       const timeSpentSeconds = timed
-        ? Math.max(0, test.durationMinutes * 60 - secondsRemaining)
+        ? Math.max(0, exam.durationMinutes * 60 - secondsRemaining)
         : Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
-      const response = await submitTest(test.id, {
+      const response = await submitExam(exam.id, {
         mode,
         answers,
         responses,
@@ -167,7 +167,7 @@ export const TestRunner: React.FC<TestRunnerProps> = ({
       try {
         if (!await getApiToken()) return;
         const activePartIndex = active?.partIndex ?? 0;
-        await saveTestDraft(test.id, {
+        await saveExamDraft(exam.id, {
           mode,
           answers,
           responses,
@@ -188,7 +188,7 @@ export const TestRunner: React.FC<TestRunnerProps> = ({
       activeEffect = false;
       window.clearTimeout(timer);
     };
-  }, [test.id, mode, answers, responses, index, secondsRemaining, audioPlays, active?.partIndex, timed]);
+  }, [exam.id, mode, answers, responses, index, secondsRemaining, audioPlays, active?.partIndex, timed]);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -210,7 +210,7 @@ export const TestRunner: React.FC<TestRunnerProps> = ({
   const checkAnswer = async () => {
     if (!item) return;
     try {
-      const result = await checkTestAnswer(test.id, item.id, answers[item.id] ?? '');
+      const result = await checkExamAnswer(exam.id, item.id, answers[item.id] ?? '');
       setChecked((previous) => ({ ...previous, [item.id]: result }));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Không thể kiểm tra đáp án.');
@@ -219,7 +219,7 @@ export const TestRunner: React.FC<TestRunnerProps> = ({
 
   const showTranscript = async () => {
     try {
-      const result = await getTestTranscripts(test.id);
+      const result = await getExamTranscripts(exam.id);
       setTranscripts(result.transcripts);
       setShowTranscripts(true);
     } catch (reason) {
@@ -261,8 +261,8 @@ export const TestRunner: React.FC<TestRunnerProps> = ({
     try {
       if (await getApiToken()) {
         await saveVocabulary(lookupEntry.id, {
-          kind: 'test',
-          contentId: test.id,
+          kind: 'exam',
+          contentId: exam.id,
           stimulusId: stimulus?.id,
           sentence: lookupEntry.lemma,
         });
@@ -315,7 +315,7 @@ export const TestRunner: React.FC<TestRunnerProps> = ({
           <ArrowLeft className="h-4 w-4" /> Rời bài
         </button>
         <div className="min-w-0 text-center">
-          <h1 className="truncate text-sm font-bold">{test.title}</h1>
+          <h1 className="truncate text-sm font-bold">{exam.title}</h1>
           <p className="text-xs text-[#a8a6b7]">Câu {index + 1}/{flatItems.length}</p>
         </div>
         {timed ? (

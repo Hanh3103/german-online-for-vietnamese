@@ -18,6 +18,6 @@
     "./dist",
     "./server/scripts",
     "./server/**/*.test.ts",
-    "./server/validation/tests.ts"
+    "./server/validation/exam.ts"
   ]
 }
