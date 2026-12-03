@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --color-void: #030014;
+    --color-midnight: #060317;
+    --color-indigo-elevated: #10093a;
+    --color-lavender: #9382ff;
+    --color-iris: #5046e4;
+    --color-lilac-white: #f4f0ff;
+    --color-ash: #a8a6b7;
+    --color-fog: #918ea0;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #030014;
+    color: #a8a6b7;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6, .font-display {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+}
+
+/* Reflect Cosmic Canvas Background */
+.cosmic-canvas {
+  background-color: #030014;
+  background-image: 
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(147, 130, 255, 0.15), transparent 70%),
+    radial-gradient(circle 600px at 100% 40%, rgba(80, 70, 228, 0.08), transparent 60%),
+    radial-gradient(circle 500px at 0% 80%, rgba(147, 130, 255, 0.06), transparent 60%);
+}
+
+/* Reflect Panel Rim-Light & Glow */
+.reflect-panel {
+  background-color: #060317;
+  border: 1px solid rgba(147, 130, 255, 0.14);
+  box-shadow: inset 0 0 24px rgba(255, 255, 255, 0.025), 0 8px 32px -8px rgba(0, 0, 0, 0.6);
+}
+
+.reflect-panel-hover:hover {
+  background-color: #0d0826;
+  border-color: rgba(147, 130, 255, 0.3);
+  box-shadow: inset 0 0 24px rgba(147, 130, 255, 0.04), 0 16px 40px -10px rgba(80, 70, 228, 0.25);
+}
+
+.cosmic-badge-goethe {
+  background: radial-gradient(circle at 85% 15%, rgba(147, 130, 255, 0.28) 0%, transparent 60%),
+              linear-gradient(145deg, #140b3b 0%, #0a0524 60%, #050215 100%);
+  border-right: 1px solid rgba(147, 130, 255, 0.15);
+}
+
+.cosmic-badge-telc {
+  background: radial-gradient(circle at 85% 15%, rgba(120, 110, 255, 0.24) 0%, transparent 60%),
+              linear-gradient(145deg, #18093d 0%, #0c0527 60%, #050215 100%);
+  border-right: 1px solid rgba(147, 130, 255, 0.15);
+}
+
+.cosmic-badge-oesd {
+  background: radial-gradient(circle at 85% 15%, rgba(180, 130, 255, 0.25) 0%, transparent 60%),
+              linear-gradient(145deg, #200b3e 0%, #0d0526 60%, #050215 100%);
+  border-right: 1px solid rgba(147, 130, 255, 0.15);
+}
+
+.cosmic-text-gradient {
+  background: linear-gradient(135deg, #ffffff 0%, #f4f0ff 40%, #9382ff 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes toastFade {
+  0% { opacity: 0; transform: translateY(12px) scale(0.95); }
+  15% { opacity: 1; transform: translateY(0) scale(1); }
+  85% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-8px) scale(0.95); }
+}
+
+.animate-toast {
+  animation: toastFade 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fadeIn {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Custom scrollbar for exam and vocab */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #060317;
+}
+::-webkit-scrollbar-thumb {
+  background: #1f1a4a;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9382ff55;
+}

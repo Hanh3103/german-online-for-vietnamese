@@ -1,0 +1,30 @@
+{
+  "name": "@tiengduc/backend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=../.env.server server/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "lint": "tsc --noEmit -p tsconfig.json",
+    "start": "node dist/backend/server/index.js",
+    "seed": "tsx --env-file=../.env.server server/scripts/seedContent.ts",
+    "test": "node --import tsx --test server/tests/validation/content.test.ts server/tests/validation/tests.test.ts server/tests/services/grading.test.ts server/tests/services/publicAttempt.test.ts server/tests/services/publicCatalog.test.ts server/tests/services/publicIdFormat.test.ts server/tests/services/streak.test.ts server/tests/services/userState.test.ts",
+    "migrate:tests": "tsx --env-file=../.env.server server/scripts/migrateExamsToTests.ts",
+    "backfill:public-ids": "tsx --env-file=../.env.server server/scripts/backfillPublicIds.ts"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "firebase-admin": "^14.5.1"
+  },
+  "devDependencies": {
+    "@tiengduc/api-contracts": "1.0.0",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.14.0",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2"
+  }
+}

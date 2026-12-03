@@ -1,0 +1,10 @@
+node_modules
+dist
+frontend/dist
+dist-server
+coverage
+.git
+.env
+.env.*
+firebase-service-account.json
+*-firebase-adminsdk-*.json

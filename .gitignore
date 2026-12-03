@@ -1,0 +1,26 @@
+node_modules/
+build/
+dist/
+coverage/
+.vite/
+/server.js
+.antigravity/
+
+# Local environment files; keep checked-in example templates.
+.env*
+!.env.example
+!.env.server.example
+
+# Firebase local state and credentials.
+.firebase/
+firebase-debug.log
+/firebase-service-account.json
+*-firebase-adminsdk-*.json
+
+# Logs and operating-system files.
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db

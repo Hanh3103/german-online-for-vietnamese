@@ -1,0 +1,12 @@
+{
+  "name": "@tiengduc/api-contracts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "types": "./content.ts",
+  "exports": {
+    ".": {
+      "types": "./content.ts"
+    }
+  }
+}
