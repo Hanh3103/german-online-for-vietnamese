@@ -25,16 +25,18 @@ import {
 import { ExamViewModel, HearingLesson, HearingSentence } from '../types';
 import { HearingModeTabs, HearingMode } from './HearingModeTabs';
 import { HearingModeSelection } from './HearingModeSelection';
-import type { LessonDoc, UserContentStateView } from '@tiengduc/api-contracts';
+import type { LessonDoc, TipDoc, UserContentStateView } from '@tiengduc/api-contracts';
 import { LessonsCatalogView } from './LessonsCatalogView';
+import { StrategyTipsView } from './StrategyTipsView';
 
 type CatalogLesson = LessonDoc & { user: UserContentStateView | null };
+type CatalogTip = TipDoc & { user: UserContentStateView | null };
 
 interface SkillOverviewViewProps {
   hoerenExams?: ExamViewModel[];
   onStartExam?: (exam: ExamViewModel) => void;
   hearingLessons?: HearingLesson[];
-  strategyLessons?: CatalogLesson[];
+  strategyTips?: CatalogTip[];
   onOpenLesson?: (lessonId: string) => void;
   onToggleLessonBookmark?: (lessonId: string) => void;
   catalogLoading?: boolean;
@@ -45,7 +47,7 @@ export const SkillOverviewView: React.FC<SkillOverviewViewProps> = ({
   hoerenExams = [],
   onStartExam,
   hearingLessons = [],
-  strategyLessons = [],
+  strategyTips = [],
   onOpenLesson,
   onToggleLessonBookmark,
   catalogLoading = false,
@@ -1410,14 +1412,12 @@ export const SkillOverviewView: React.FC<SkillOverviewViewProps> = ({
 
         {/* SUBTAB 3: TIPS (CHIẾN THUẬT GHI ĐIỂM) */}
         {hoerenSubTab === 'tips' && (
-          <LessonsCatalogView
-            skill="hoeren"
+          <StrategyTipsView
             title="Chiến thuật Hören"
-            lessons={strategyLessons}
+            tips={strategyTips}
             loading={catalogLoading}
             error={catalogError}
-            onOpenLesson={(lesson) => onOpenLesson?.(lesson.id)}
-            onToggleBookmark={(lessonId) => onToggleLessonBookmark?.(lessonId)}
+            onOpenTip={(tip) => onOpenLesson?.(tip.id)}
           />
         )}
       </div>

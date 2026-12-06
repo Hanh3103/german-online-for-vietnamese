@@ -33,9 +33,9 @@ Firebase Hosting routes `/api/**` to the Cloud Run service `tiengduc-api`.
 
 ## Exam and lesson content API
 
-Exams and lessons are separate Firestore catalog entries. Their versioned content and answer keys are stored separately so answer keys are never included in public content responses. Exams identify the exam provider (Goethe, telc, ÖSD, or TestDaF); a lesson's optional `theme` is a topical category such as IT, cartoons, or the environment. `isProOnly` controls access independently of content topics.
+Exams, lessons, and tips are separate Firestore catalog entries. Their versioned content and answer keys are stored separately so answer keys are never included in public content responses. Exams identify the exam provider (Goethe, telc, ÖSD, or TestDaF); a lesson's optional `theme` is a topical category such as IT, cartoons, or the environment. `isProOnly` controls access independently of content topics. Lessons use tracks like `practice`, `vocabulary`, `grammar`, `culture` (strategy tips live in the `tipps` collection).
 
-Users, exams, and lessons also receive sequential public codes (`U1`, `T1`, `L1`). These are returned in API responses for reference but are not displayed in the UI and do not replace Firebase UIDs or Firestore document IDs used for authorization and relationships. For an existing Firestore project, first preview and then apply the backfill before deploying code that allocates new content codes:
+Users, exams, lessons, and tips also receive sequential public codes (`U1`, `T1`, `L1`, `P1`). These are returned in API responses for reference but are not displayed in the UI and do not replace Firebase UIDs or Firestore document IDs used for authorization and relationships. For an existing Firestore project, first preview and then apply the backfill before deploying code that allocates new content codes:
 
 ```bash
 npm run backfill:public-ids --workspace backend
@@ -55,8 +55,11 @@ erDiagram
     exams ||--o{ attempts : "examId"
     lessons ||--|| lesson_content : "id + version"
     lessons ||--|| lesson_keys : "contentId + version"
+    tipps ||--|| tipps_content : "id + version"
+    tipps ||--|| tipps_keys : "contentId + version"
     exams ||--o{ user_content_state : "contentId, kind=exam"
     lessons ||--o{ user_content_state : "contentId, kind=lesson"
+    tipps ||--o{ user_content_state : "contentId, kind=tip"
     user_stats ||--o{ user_content_state : "userId"
     vocab_entries ||--o{ user_vocab : "entryId"
     user_profiles ||--o{ user_stats : "userId"
@@ -71,7 +74,6 @@ erDiagram
         string level
         string title
         object description
-        array topics
         object cardNote
         object cover
         array availableModes
@@ -147,7 +149,6 @@ erDiagram
         string level
         string title
         object description
-        array topics
         object cardNote
         object cover
         string theme
@@ -171,6 +172,40 @@ erDiagram
         array blocks
     }
     lesson_keys {
+        string contentId PK
+        number version
+        object keys
+        object transcripts
+        object rubrics
+    }
+    tipps {
+        string id PK
+        string publicId
+        string kind "tip"
+        string level
+        string title
+        object description
+        object cardNote
+        object cover
+        string theme
+        string skill
+        number order
+        number estimatedMinutes
+        array availableModes
+        string defaultMode
+        object stats
+        boolean isProOnly
+        boolean isPublished
+        number version
+        string createdAt
+        string updatedAt
+    }
+    tipps_content {
+        string tipId PK
+        number version
+        array blocks
+    }
+    tipps_keys {
         string contentId PK
         number version
         object keys
@@ -214,7 +249,6 @@ erDiagram
         string pos
         object meaning
         string level
-        array topics
         array examples
         boolean deprecated
     }
@@ -241,11 +275,11 @@ erDiagram
 
 ### Routes
 
-- Catalog and content: `GET /api/exams`, `GET /api/exams/:examId`, `POST /api/exams/:examId/start`, `GET /api/lessons`, `GET /api/lessons/:lessonId`, `GET /api/lessons/:lessonId/content`
-- Practice: `POST /api/exams/:examId/check`, `POST /api/exams/:examId/submit`, `PUT /api/exams/:examId/draft`, `PUT /api/lessons/:lessonId/progress`, `POST /api/lessons/:lessonId/check`
-- Saved content/history: `GET /api/bookmarks`, `PUT /api/exams/:examId/bookmark`, `PUT /api/lessons/:lessonId/bookmark`, `GET /api/attempts`, `GET /api/attempts/:attemptId`
+- Catalog and content: `GET /api/exams`, `GET /api/exams/:examId`, `POST /api/exams/:examId/start`, `GET /api/lessons`, `GET /api/lessons/:lessonId`, `GET /api/lessons/:lessonId/content`, `GET /api/tipps`, `GET /api/tipps/:tipId`, `GET /api/tipps/:tipId/content`
+- Practice: `POST /api/exams/:examId/check`, `POST /api/exams/:examId/submit`, `PUT /api/exams/:examId/draft`, `PUT /api/lessons/:lessonId/progress`, `POST /api/lessons/:lessonId/check`, `PUT /api/tipps/:tipId/progress`, `POST /api/tipps/:tipId/check`
+- Saved content/history: `GET /api/bookmarks`, `PUT /api/exams/:examId/bookmark`, `PUT /api/lessons/:lessonId/bookmark`, `PUT /api/tipps/:tipId/bookmark`, `GET /api/attempts`, `GET /api/attempts/:attemptId`
 - Vocabulary and account: `GET /api/vocab/lookup`, `/api/vocab/notebook`, `GET /api/me/stats`
-- Admin CRUD: `/api/admin/exams` and `/api/admin/lessons`; requests require a Firebase ID token with the `admin: true` custom claim. Pro-only content requires the `pro: true` custom claim.
+- Admin CRUD: `/api/admin/exams`, `/api/admin/lessons`, and `/api/admin/tipps` (`GET` list, `GET /:id` full `{ catalog, content, keys }` bundle, `POST` create, `PUT /:id` update, `DELETE /:id`), plus `POST /validate` (dry-run validation) and `PATCH /:id/publish`; requests require a Firebase ID token with the `admin: true` custom claim. Pro-only content requires the `pro: true` custom claim.
 
 Backend routes are organized by access boundary under `backend/server/routes/public`,
 `backend/server/routes/me`, and `backend/server/routes/admin`. Public routes serve
@@ -257,6 +291,12 @@ Shared content-loading logic belongs in
 `backend/server/services`, not in another route module.
 
 Routes that return exam or lesson content never include answer keys. Practice checks and submissions load keys on the server. Guest submissions return a score without saving an attempt; bookmarks and lesson progress are kept in browser storage when no user token is available.
+
+### Admin UI
+
+The admin console is a separate Vite entry (`frontend/admin.html` → `frontend/src/admin`) served at `/admin`, so it is not part of the learner bundle. It signs in with Firebase Auth, calls only `/api/admin/*`, and never writes to Firestore from the browser. The console lists exams, lessons, and tips with a publish toggle and delete actions. Exam/lesson content can be authored via the structured form editor or by importing a `{ catalog, content, keys }` bundle; both support Validate → Preview → Save. Select **Sửa** to load a bundle into the form (save uses `PUT` and bumps the version). Tip (tipp) CRUD is available via `/api/admin/tipps/*` and tips are listed/deletable in the console; a dedicated tip form editor may be added later. In development, `npm run dev --workspace frontend` serves it at `http://localhost:3000/admin`.
+
+For local development only, set `ADMIN_AUTH_DISABLED=true` in `.env.server` (backend) and `VITE_ADMIN_AUTH_DISABLED=true` in `frontend/.env.development.local` to bypass the sign-in and admin-claim checks. These flags make `/api/admin` unauthenticated — never enable them in a deployed environment.
 
 ## Seeding content
 

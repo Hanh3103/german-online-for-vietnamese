@@ -32,12 +32,36 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const authDisabled = import.meta.env.VITE_AUTH_DISABLED === 'true';
+
+/**
+ * DEV ONLY. When VITE_AUTH_DISABLED=true the learner auth gate is skipped and
+ * the UI runs as a fixed local user. The backend must also run with
+ * USER_AUTH_DISABLED=true so authenticated API routes accept the dev token.
+ */
+const devUser = {
+  uid: 'dev-user',
+  displayName: 'Dev User',
+  email: 'dev@local',
+  emailVerified: true,
+  isAnonymous: false,
+  getIdToken: async () => 'dev-auth-disabled',
+} as unknown as User;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (authDisabled) {
+      setApiTokenProvider(async () => 'dev-auth-disabled');
+      setUser(devUser);
+      setAuthError(null);
+      setReady(true);
+      return;
+    }
+
     if (missingFirebaseConfig.length) {
       setAuthError(`Configure Firebase frontend values: ${missingFirebaseConfig.join(', ')}`);
       setReady(true);
@@ -66,25 +90,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
+    if (authDisabled) return;
     await signInWithEmailAndPassword(getFirebaseAuth(), email, password);
   }, []);
 
   const createAccount = useCallback(async (email: string, password: string) => {
+    if (authDisabled) return;
     await createUserWithEmailAndPassword(getFirebaseAuth(), email, password);
   }, []);
 
   const signInWithGoogle = useCallback(async () => {
+    if (authDisabled) return;
     await signInWithPopup(getFirebaseAuth(), new GoogleAuthProvider());
   }, []);
 
   const signOut = useCallback(async () => {
+    if (authDisabled) {
+      setUser(devUser);
+      return;
+    }
     await firebaseSignOut(getFirebaseAuth());
   }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
     user,
     ready,
-    configured: missingFirebaseConfig.length === 0,
+    configured: authDisabled || missingFirebaseConfig.length === 0,
     authError,
     signInWithEmail,
     createAccount,

@@ -1,9 +1,10 @@
-export type PublicIdEntity = 'user' | 'exam' | 'lesson';
+export type PublicIdEntity = 'user' | 'exam' | 'lesson' | 'tip';
 
 const prefixes: Record<PublicIdEntity, string> = {
   user: 'U',
   exam: 'T',
   lesson: 'L',
+  tip: 'P',
 };
 
 export function formatPublicId(entity: PublicIdEntity, number: number): string {

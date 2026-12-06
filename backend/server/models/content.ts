@@ -58,6 +58,12 @@ export interface LessonContentDoc {
   blocks: LessonBlock[];
 }
 
+export interface TipContentDoc {
+  tipId: string;
+  version: number;
+  blocks: LessonBlock[];
+}
+
 export interface UserContentStateDoc {
   userId: string;
   kind: ContentKind;

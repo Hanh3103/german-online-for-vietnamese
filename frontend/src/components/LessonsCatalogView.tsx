@@ -8,6 +8,7 @@ interface LessonsCatalogViewProps {
   title?: string;
   loading?: boolean;
   error?: string | null;
+  hideHeader?: boolean;
   lessons: (LessonDoc & { user: UserContentStateView | null })[];
   onOpenLesson: (lesson: LessonDoc & { user: UserContentStateView | null }) => void;
   onToggleBookmark: (lessonId: string) => void;
@@ -20,24 +21,32 @@ const skillNames: Record<ExamSkill, string> = {
   sprechen: 'Sprechen',
 };
 
+const trackNames: Record<string, string> = {
+  practice: 'Luyện tập',
+  strategy: 'Mẹo',
+  vocabulary: 'Từ vựng',
+  grammar: 'Ngữ pháp',
+  culture: 'Văn hóa',
+};
+
 export const LessonsCatalogView: React.FC<LessonsCatalogViewProps> = ({
   skill,
   title,
   loading = false,
   error = null,
+  hideHeader = false,
   lessons,
   onOpenLesson,
   onToggleBookmark,
 }) => (
   <section className="space-y-6">
-    <header className="mx-auto max-w-3xl text-center">
-      <h1 className="cosmic-text-gradient font-display text-3xl font-black sm:text-5xl">
-        {title ?? `${skillNames[skill]} – Lektionen`}
-      </h1>
-      <p className="mt-3 text-sm text-[#a8a6b7]">
-        Bài học và nội dung được tải từ thư viện.
-      </p>
-    </header>
+    {!hideHeader && (
+      <header className="mx-auto max-w-3xl text-center">
+        <h1 className="cosmic-text-gradient font-display text-3xl font-black sm:text-5xl">
+          {title ?? `${skillNames[skill]} – Lektionen`}
+        </h1>
+      </header>
+    )}
     {loading ? (
       <div className="reflect-panel mx-auto max-w-xl rounded-2xl p-10 text-center text-sm text-[#a8a6b7]">
         Đang tải nội dung…
@@ -53,7 +62,7 @@ export const LessonsCatalogView: React.FC<LessonsCatalogViewProps> = ({
           <article key={lesson.id} className="reflect-panel rounded-2xl border border-[#9382ff]/20 p-5">
             <div className="flex items-start justify-between gap-3">
               <span className="rounded-full bg-[#5046e4]/30 px-2.5 py-1 text-xs font-bold uppercase text-[#c8bfff]">
-                {lesson.level} · {lesson.track}
+                {lesson.level} · {trackNames[lesson.track] ?? lesson.track}
               </span>
               <button type="button" aria-label="Lưu bài học" onClick={() => onToggleBookmark(lesson.id)} className="text-[#9382ff]">
                 <Bookmark className="h-4 w-4" fill={lesson.user?.saved ? 'currentColor' : 'none'} />

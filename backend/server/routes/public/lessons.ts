@@ -18,9 +18,7 @@ function matchesSearch(lesson: LessonDoc, query?: string): boolean {
   if (!query) return true;
   const needle = query.toLocaleLowerCase();
   return lesson.title.toLocaleLowerCase().includes(needle) ||
-    lesson.description.vi.toLocaleLowerCase().includes(needle) ||
-    lesson.topics.some((topic) => topic.toLocaleLowerCase().includes(needle));
-}
+    lesson.description.vi.toLocaleLowerCase().includes(needle)}
 
 async function getGlossary(ids: string[]) {
   if (!ids.length) return {};
@@ -73,7 +71,6 @@ lessonsRouter.get('/', optionalAuth, async (req, res) => {
     );
     const items = catalog
       .filter((lesson) => !level || level === 'all' || lesson.level === level)
-      .filter((lesson) => !topic || topic === 'all' || lesson.topics.includes(topic))
       .filter((lesson) => !track || track === 'all' || lesson.track === track)
       .filter((lesson) => !skill || skill === 'all' || lesson.skill === skill)
       .filter((lesson) => matchesSearch(lesson, query))

@@ -93,7 +93,7 @@ export const ExamCard: React.FC<ExamCardProps> = ({
 
         <div className="relative z-10 text-center">
           <span className="text-[10px] font-mono font-bold tracking-widest uppercase text-[#918ea0]">
-            MODUL LESEN
+            MODUL {(exam.skill ?? 'lesen').toUpperCase()}
           </span>
         </div>
       </div>

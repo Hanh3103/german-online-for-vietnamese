@@ -1,22 +1,32 @@
 import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Clock, Volume2 } from 'lucide-react';
-import type { LessonBlock, LessonDoc, UserContentStateView, VocabEntry } from '@tiengduc/api-contracts';
+import type { LessonBlock, LessonDoc, TipDoc, UserContentStateView, VocabEntry } from '@tiengduc/api-contracts';
 import type { VocabItem } from '../types';
 import {
   checkLessonAnswer,
+  checkTipAnswer,
   getApiToken,
   getLessonTranscripts,
+  getTipTranscripts,
   saveLessonProgress,
+  saveTipProgress,
   saveVocabulary,
 } from '../lib/api';
 
 interface LessonViewerProps {
-  lesson: LessonDoc & { user: UserContentStateView | null };
+  lesson: (LessonDoc | TipDoc) & { user: UserContentStateView | null };
   blocks: LessonBlock[];
   glossary: Record<string, VocabEntry>;
   onClose: () => void;
   onSaveVocab: (item: Omit<VocabItem, 'id'>) => void;
   onShowToast: (message: string) => void;
+  /** Renders the lesson without persisting progress or vocabulary. */
+  preview?: boolean;
+  /** Transcripts supplied by the caller (used by preview). */
+  transcripts?: Record<string, { body: string }>;
+  /** Overrides server-side answer checking (used by preview). */
+  onCheckAnswer?: (itemId: string, answer: string) => Promise<{ correct: boolean; explanation?: { vi: string } }>;
+  contentKind?: 'lesson' | 'tip';
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -48,6 +58,10 @@ export const LessonViewer: React.FC<LessonViewerProps> = ({
   onClose,
   onSaveVocab,
   onShowToast,
+  preview = false,
+  transcripts: providedTranscripts,
+  onCheckAnswer,
+  contentKind = 'lesson',
 }) => {
   const [index, setIndex] = useState(
     Math.min(lesson.user?.lastBlockIndex ?? 0, Math.max(0, blocks.length - 1))
@@ -59,21 +73,30 @@ export const LessonViewer: React.FC<LessonViewerProps> = ({
   const [transcripts, setTranscripts] = useState<Record<string, { body: string }>>({});
   const [showTranscripts, setShowTranscripts] = useState(false);
   const [audioRate, setAudioRate] = useState(1);
+  const isTip = contentKind === 'tip';
 
   const block = blocks[index];
   const persistProgress = async (targetIndex: number, done: string[]) => {
+    if (preview) return;
     try {
       if (await getApiToken()) {
-        await saveLessonProgress(lesson.id, { lastBlockIndex: targetIndex, doneBlockIds: done });
+        if (contentKind === 'tip') {
+          await saveTipProgress(lesson.id, { lastBlockIndex: targetIndex, doneBlockIds: done });
+        } else {
+          await saveLessonProgress(lesson.id, { lastBlockIndex: targetIndex, doneBlockIds: done });
+        }
       } else {
-        localStorage.setItem(`tiengduc.lessonProgress.${lesson.id}`, JSON.stringify({
+        const key = contentKind === 'tip'
+          ? `tiengduc.tipProgress.${lesson.id}`
+          : `tiengduc.lessonProgress.${lesson.id}`;
+        localStorage.setItem(key, JSON.stringify({
           lastBlockIndex: targetIndex,
           doneBlockIds: done,
         }));
       }
       setError('');
       if (done.length === blocks.length && blocks.length > 0) {
-        onShowToast('Hoàn thành bài học! Tiến độ đã được lưu.');
+        onShowToast('Hoàn thành! Tiến độ đã được lưu.');
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Không thể lưu tiến trình.');
@@ -90,7 +113,11 @@ export const LessonViewer: React.FC<LessonViewerProps> = ({
 
   const checkAnswer = async (itemId: string) => {
     try {
-      const result = await checkLessonAnswer(lesson.id, itemId, answers[itemId] ?? '');
+      const result = onCheckAnswer
+        ? await onCheckAnswer(itemId, answers[itemId] ?? '')
+        : contentKind === 'tip'
+          ? await checkTipAnswer(lesson.id, itemId, answers[itemId] ?? '')
+          : await checkLessonAnswer(lesson.id, itemId, answers[itemId] ?? '');
       setChecked((previous) => ({ ...previous, [itemId]: result }));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Không thể kiểm tra đáp án.');
@@ -98,8 +125,15 @@ export const LessonViewer: React.FC<LessonViewerProps> = ({
   };
 
   const fetchTranscripts = async () => {
+    if (providedTranscripts) {
+      setTranscripts(providedTranscripts);
+      setShowTranscripts(true);
+      return;
+    }
     try {
-      const result = await getLessonTranscripts(lesson.id);
+      const result = contentKind === 'tip'
+        ? await getTipTranscripts(lesson.id)
+        : await getLessonTranscripts(lesson.id);
       setTranscripts(result.transcripts);
       setShowTranscripts(true);
     } catch (reason) {
@@ -108,9 +142,13 @@ export const LessonViewer: React.FC<LessonViewerProps> = ({
   };
 
   const saveWord = async (entry: VocabEntry) => {
+    if (preview) {
+      onShowToast('Chế độ xem trước: không lưu từ vựng.');
+      return;
+    }
     try {
       if (await getApiToken()) {
-        await saveVocabulary(entry.id, { kind: 'lesson', contentId: lesson.id });
+        await saveVocabulary(entry.id, { kind: contentKind, contentId: lesson.id });
       } else {
         const key = 'tiengduc.guestVocabulary';
         const stored = JSON.parse(localStorage.getItem(key) ?? '[]') as { id: string; vocab: Omit<VocabItem, 'id'> }[];
@@ -221,7 +259,11 @@ export const LessonViewer: React.FC<LessonViewerProps> = ({
   };
 
   if (!block) {
-    return <div className="min-h-screen bg-[#030014] p-8 text-white">Bài học chưa có nội dung.</div>;
+    return (
+      <div className="min-h-screen bg-[#030014] p-8 text-white">
+        {isTip ? 'Mẹo chưa có nội dung.' : 'Bài học chưa có nội dung.'}
+      </div>
+    );
   }
 
   return (
@@ -240,7 +282,7 @@ export const LessonViewer: React.FC<LessonViewerProps> = ({
         </div>
         <section className="rounded-2xl border border-[#9382ff]/20 bg-[#060317] p-5 sm:p-8">
           <p className="mb-5 text-xs font-bold uppercase tracking-wider text-[#9382ff]">
-            {block.type === 'exercise' ? 'Luyện tập' : block.type === 'vocab' ? 'Từ vựng' : block.type === 'tip' ? 'Mẹo học' : 'Bài học'}
+            {block.type === 'exercise' ? 'Luyện tập' : block.type === 'vocab' ? 'Từ vựng' : block.type === 'tip' ? 'Mẹo học' : isTip ? 'Mẹo' : 'Bài học'}
           </p>
           {renderBlock(block)}
           {error && <p role="alert" className="mt-4 text-sm text-rose-300">{error}</p>}

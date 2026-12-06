@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import type { LessonDoc } from '@tiengduc/api-contracts';
+import type { AnswerKeysDoc, LessonContentDoc } from '../../models/content.js';
 import { db } from '../../firebase.js';
 import { requireAdmin } from '../../middleware/requireAdmin.js';
 import { allocatePublicId } from '../../services/publicIds.js';
-import { getCatalog, invalidateCatalog } from '../../services/catalogCache.js';
+import { getCatalog, invalidateCatalog, readDocument } from '../../services/catalogCache.js';
 import { ContentValidationError, validateLessonBundle } from '../../validation/content.js';
 
 async function loadLesson(lessonId: string): Promise<LessonDoc | undefined> {
@@ -20,6 +21,45 @@ adminLessonsRouter.get('/', async (_req, res) => {
   } catch (error) {
     console.error('[GET /api/admin/lessons]', error);
     res.status(500).json({ error: 'Failed to fetch lessons' });
+  }
+});
+
+adminLessonsRouter.get('/:lessonId', async (req, res) => {
+  try {
+    const current = await loadLesson(req.params.lessonId);
+    if (!current) {
+      res.status(404).json({ error: 'Lesson not found' });
+      return;
+    }
+    const [content, keys] = await Promise.all([
+      readDocument('lesson_content', current.id),
+      readDocument('lesson_keys', current.id),
+    ]);
+    if (!content || !keys) {
+      res.status(404).json({ error: 'Lesson content or answer keys not found' });
+      return;
+    }
+    res.json({
+      catalog: current,
+      content: content as LessonContentDoc,
+      keys: keys as AnswerKeysDoc,
+    });
+  } catch (error) {
+    console.error('[GET /api/admin/lessons/:lessonId]', error);
+    res.status(500).json({ error: 'Failed to fetch lesson bundle' });
+  }
+});
+
+adminLessonsRouter.post('/validate', async (req, res) => {
+  try {
+    res.json(validateLessonBundle(req.body));
+  } catch (error) {
+    if (error instanceof ContentValidationError) {
+      res.status(400).json({ error: 'Invalid lesson data', details: error.message });
+      return;
+    }
+    console.error('[POST /api/admin/lessons/validate]', error);
+    res.status(500).json({ error: 'Failed to validate lesson' });
   }
 });
 
@@ -86,6 +126,55 @@ adminLessonsRouter.put('/:lessonId', async (req, res) => {
     }
     console.error('[PUT /api/admin/lessons/:lessonId]', error);
     res.status(500).json({ error: 'Failed to update lesson' });
+  }
+});
+
+adminLessonsRouter.patch('/:lessonId/publish', async (req, res) => {
+  try {
+    const isPublished = req.body?.isPublished;
+    if (typeof isPublished !== 'boolean') {
+      res.status(400).json({ error: 'isPublished must be a boolean' });
+      return;
+    }
+    const current = await loadLesson(req.params.lessonId);
+    if (!current) {
+      res.status(404).json({ error: 'Lesson not found' });
+      return;
+    }
+    if (isPublished) {
+      const [content, keys] = await Promise.all([
+        readDocument('lesson_content', current.id),
+        readDocument('lesson_keys', current.id),
+      ]);
+      const blocks = (content as LessonContentDoc | undefined)?.blocks;
+      const keyMap = (keys as AnswerKeysDoc | undefined)?.keys;
+      if (!Array.isArray(blocks) || blocks.length === 0) {
+        res.status(400).json({ error: 'Cannot publish a lesson without content blocks' });
+        return;
+      }
+      if (!keyMap) {
+        res.status(400).json({ error: 'Cannot publish a lesson without answer keys' });
+        return;
+      }
+      const missing = blocks
+        .filter((block) => block.type === 'exercise')
+        .flatMap((block) => block.items)
+        .find((item) => !keyMap[item.id]);
+      if (missing) {
+        res.status(400).json({ error: `Cannot publish: exercise ${missing.id} has no answer key` });
+        return;
+      }
+    }
+    const now = new Date().toISOString();
+    await db.collection('lessons').doc(current.id).set(
+      { isPublished, updatedAt: now, updatedBy: req.uid },
+      { merge: true }
+    );
+    invalidateCatalog('lesson');
+    res.json({ ...current, isPublished, updatedAt: now });
+  } catch (error) {
+    console.error('[PATCH /api/admin/lessons/:lessonId/publish]', error);
+    res.status(500).json({ error: 'Failed to update lesson visibility' });
   }
 });
 

@@ -1,4 +1,4 @@
-export type ContentKind = 'exam' | 'lesson';
+export type ContentKind = 'exam' | 'lesson' | 'tip';
 export type Skill = 'lesen' | 'hoeren' | 'schreiben' | 'sprechen';
 export type Provider = 'goethe' | 'telc' | 'oesd' | 'testdaf';
 export type Level = 'a1' | 'a2' | 'b1' | 'b2' | 'c1';
@@ -13,7 +13,7 @@ export type ItemType =
   | 'speaking';
 export type ExamFormat = 'full-simulation' | 'section-practice' | 'mini-test';
 export type ExamTimingKind = 'countdown' | 'audio-paced' | 'per-task';
-export type LessonTrack = 'strategy' | 'vocabulary' | 'grammar' | 'culture';
+export type LessonTrack = 'practice' | 'vocabulary' | 'grammar' | 'culture';
 
 export interface CatalogBase {
   id: string;
@@ -22,7 +22,6 @@ export interface CatalogBase {
   level: Level;
   title: string;
   description: LocalizedText;
-  topics: string[];
   cardNote?: LocalizedText;
   cover?: { imageUrl?: string };
   availableModes: ContentMode[];
@@ -198,6 +197,20 @@ export interface LessonDoc extends CatalogBase {
   };
 }
 
+export interface TipDoc extends CatalogBase {
+  kind: 'tip';
+  theme?: string;
+  skill?: Skill;
+  order: number;
+  estimatedMinutes: number;
+  stats: {
+    blockCount: number;
+    exerciseCount: number;
+    vocabCount: number;
+    audio?: { fileCount: number; totalSeconds: number };
+  };
+}
+
 export type LessonBlock =
   | { id: string; type: 'text'; body: LocalizedText; format: 'markdown' }
   | { id: string; type: 'tip'; body: LocalizedText }
@@ -239,6 +252,6 @@ export interface VocabSource {
   sentence?: string;
 }
 
-export type CatalogItem = (ExamFrontendView | LessonDoc) & {
+export type CatalogItem = (ExamFrontendView | LessonDoc | TipDoc) & {
   user: UserContentStateView | null;
 };

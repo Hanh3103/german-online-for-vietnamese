@@ -30,6 +30,12 @@ interface ExamRunnerProps {
   onCompleted: (response: Awaited<ReturnType<typeof submitExam>>) => void;
   onSaveVocab?: (vocab: Omit<VocabItem, 'id'>) => void;
   onShowToast: (message: string) => void;
+  /** Renders the runner without persisting drafts, submissions, or vocabulary. */
+  preview?: boolean;
+  /** Transcripts supplied by the caller (used by preview to avoid a content lookup). */
+  transcripts?: Record<string, { body: string }>;
+  /** Overrides server-side answer checking (used by preview). */
+  onCheckAnswer?: (itemId: string, answer: string) => Promise<CheckResult>;
 }
 
 type FlatItem = { item: ExamItem; partIndex: number };
@@ -74,6 +80,9 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   onCompleted,
   onSaveVocab,
   onShowToast,
+  preview = false,
+  transcripts: providedTranscripts,
+  onCheckAnswer,
 }) => {
   const flatItems = useMemo<FlatItem[]>(
     () => content.parts.flatMap((part, partIndex) => part.items.map((item) => ({ item, partIndex }))),
@@ -122,6 +131,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   const sequential = exam.navigation === 'sequential';
 
   const finish = async () => {
+    if (preview) return;
     if (submittedRef.current || isSubmitting) return;
     submittedRef.current = true;
     setIsSubmitting(true);
@@ -162,6 +172,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   }, [timed, submitted, isSubmitting, secondsRemaining]);
 
   useEffect(() => {
+    if (preview) return;
     let activeEffect = true;
     const timer = window.setTimeout(async () => {
       try {
@@ -188,7 +199,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
       activeEffect = false;
       window.clearTimeout(timer);
     };
-  }, [exam.id, mode, answers, responses, index, secondsRemaining, audioPlays, active?.partIndex, timed]);
+  }, [exam.id, mode, answers, responses, index, secondsRemaining, audioPlays, active?.partIndex, timed, preview]);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -210,7 +221,9 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   const checkAnswer = async () => {
     if (!item) return;
     try {
-      const result = await checkExamAnswer(exam.id, item.id, answers[item.id] ?? '');
+      const result = onCheckAnswer
+        ? await onCheckAnswer(item.id, answers[item.id] ?? '')
+        : await checkExamAnswer(exam.id, item.id, answers[item.id] ?? '');
       setChecked((previous) => ({ ...previous, [item.id]: result }));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Không thể kiểm tra đáp án.');
@@ -218,6 +231,11 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   };
 
   const showTranscript = async () => {
+    if (providedTranscripts) {
+      setTranscripts(providedTranscripts);
+      setShowTranscripts(true);
+      return;
+    }
     try {
       const result = await getExamTranscripts(exam.id);
       setTranscripts(result.transcripts);
@@ -228,7 +246,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   };
 
   const lookupSelection = async () => {
-    if (timed) return;
+    if (timed || preview) return;
     const selected = window.getSelection()?.toString().trim();
     if (!selected || selected.length > 100) return;
     const normalized = selected.toLocaleLowerCase();
@@ -257,6 +275,7 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
   };
 
   const saveLookup = async (itemToSave: Omit<VocabItem, 'id'>) => {
+    if (preview) return;
     if (!lookupEntry) return;
     try {
       if (await getApiToken()) {
@@ -419,6 +438,10 @@ export const ExamRunner: React.FC<ExamRunnerProps> = ({
             {index < flatItems.length - 1 ? (
               <button type="button" onClick={() => setIndex((value) => value + 1)} className="inline-flex items-center gap-2 rounded-lg bg-[#5046e4] px-4 py-2 text-sm font-bold">
                 Tiếp <ArrowRight className="h-4 w-4" />
+              </button>
+            ) : preview ? (
+              <button type="button" onClick={onExit} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold">
+                <Check className="h-4 w-4" /> Kết thúc xem trước
               </button>
             ) : (
               <button type="button" disabled={isSubmitting} onClick={() => void finish()} className="inline-flex items-center gap-2 rounded-lg bg-[#5046e4] px-4 py-2 text-sm font-bold disabled:opacity-50">

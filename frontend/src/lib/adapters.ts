@@ -52,6 +52,6 @@ export function toHearingLesson(lesson: LessonDoc & { user?: UserContentStateVie
     completedModes: user?.progress?.done ?? 0,
     totalModes: lesson.stats.blockCount,
     target: lesson.track,
-    category: lesson.topics[0] ?? 'Hören',
+    category: 'Hören',
   };
 }

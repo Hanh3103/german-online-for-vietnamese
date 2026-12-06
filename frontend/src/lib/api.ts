@@ -5,6 +5,7 @@ import type {
   AttemptView,
   LessonBlock,
   LessonDoc,
+  TipDoc,
   ProductiveResponse,
   ExamContentDoc,
   ExamFrontendView,
@@ -149,7 +150,7 @@ export function submitExam(examId: string, data: {
 }
 
 export function setBookmark(kind: ContentKind, contentId: string, saved: boolean) {
-  const collection = kind === 'exam' ? 'exams' : 'lessons';
+  const collection = kind === 'exam' ? 'exams' : kind === 'tip' ? 'tipps' : 'lessons';
   return apiRequest<{ ok: boolean; saved: boolean }>(
     `/api/${collection}/${encodeURIComponent(contentId)}/bookmark`,
     { method: 'PUT', body: JSON.stringify({ saved }) }
@@ -210,10 +211,63 @@ export function getLessonTranscripts(lessonId: string) {
   }>(`/api/lessons/${encodeURIComponent(lessonId)}/transcripts`);
 }
 
+export function listTipps(filters: {
+  skill?: string;
+  level?: string;
+  topic?: string;
+  status?: string;
+  q?: string;
+} = {}) {
+  return apiRequest<(TipDoc & { user: UserContentStateView | null })[]>(
+    `/api/tipps${queryString(filters)}`
+  );
+}
+
+export function getTipContent(tipId: string) {
+  return apiRequest<{
+    version: number;
+    blocks: LessonBlock[];
+    glossary: Record<string, VocabEntry>;
+  }>(`/api/tipps/${encodeURIComponent(tipId)}/content`);
+}
+
+export function saveTipProgress(tipId: string, data: {
+  lastBlockIndex: number;
+  doneBlockIds: string[];
+}) {
+  return apiRequest<{
+    status: string;
+    progress: { done: number; total: number; percentage: number };
+  }>(
+    `/api/tipps/${encodeURIComponent(tipId)}/progress`,
+    { method: 'PUT', body: JSON.stringify(data) }
+  );
+}
+
+export function checkTipAnswer(tipId: string, itemId: string, answer: string) {
+  return apiRequest<{
+    correct: boolean;
+    points: number;
+    correctAnswer?: string;
+    explanation?: { vi: string };
+    evidence?: { stimulusId: string; quote: string };
+  }>(`/api/tipps/${encodeURIComponent(tipId)}/check`, {
+    method: 'POST',
+    body: JSON.stringify({ itemId, answer }),
+  });
+}
+
+export function getTipTranscripts(tipId: string) {
+  return apiRequest<{
+    transcripts: Record<string, { body: string; vocabIds?: string[] }>;
+    glossary: Record<string, VocabEntry>;
+  }>(`/api/tipps/${encodeURIComponent(tipId)}/transcripts`);
+}
+
 export function getBookmarks(kind: ContentKind | 'all' = 'all') {
   return apiRequest<{
     items: CatalogItem[];
-    counts: { all: number; exam: number; lesson: number };
+    counts: { all: number; exam: number; lesson: number; tip: number };
   }>(`/api/bookmarks?kind=${kind}`);
 }
 

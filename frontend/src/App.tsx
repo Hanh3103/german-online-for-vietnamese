@@ -3,23 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from 'react';
-import {
-  Search,
-  ChevronDown,
-  RotateCcw,
-} from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   NavSection,
-  ExamLevel,
-  ExamProvider,
-  ExamStatus,
-  ExamDurationFilter,
   ExamViewModel,
   VocabItem,
   ExamAttemptRecord,
 } from './types';
-import type { LessonDoc, ExamFrontendView, UserContentStateView } from '@tiengduc/api-contracts';
+import type { LessonDoc, ExamFrontendView, TipDoc, UserContentStateView } from '@tiengduc/api-contracts';
 import {
   getApiToken,
   initializeMyProfile,
@@ -28,30 +19,34 @@ import {
   listAttempts,
   listLessons,
   listExams,
+  listTipps,
+  getTipContent,
   listVocabularyNotebook,
   removeVocabulary,
   setBookmark,
   startExam,
 } from './lib/api';
 import { useAuth } from './auth/AuthProvider';
-import { toExamViewModel, toHearingLesson } from './lib/adapters';
+import { toExamViewModel } from './lib/adapters';
 import { LeftSidebar } from './components/LeftSidebar';
 import { TopBar } from './components/TopBar';
-import { ExamCard } from './components/ExamCard';
 import { ExamModal } from './components/ExamModal';
 import { VocabView } from './components/VocabView';
 import { SavedExamsView } from './components/SavedExamsView';
 import { HistoryView } from './components/HistoryView';
 import { ProfileView } from './components/ProfileView';
-import { SkillOverviewView } from './components/SkillOverviewView';
+import { SkillLibraryPage } from './components/SkillLibraryPage';
+import { hoerenConfig, lessonsConfig } from './components/SkillPageConfig';
 import { MascotAndStreak } from './components/MascotAndStreak';
 import { Toast, ToastMessage } from './components/Toast';
 import { ExamRunner } from './components/ExamRunner';
 import { LessonViewer } from './components/LessonViewer';
 import { LessonsCatalogView } from './components/LessonsCatalogView';
+import { StrategyTipsView } from './components/StrategyTipsView';
 
 type CatalogExam = ExamFrontendView & { user: UserContentStateView | null };
 type CatalogLesson = LessonDoc & { user: UserContentStateView | null };
+type CatalogTip = TipDoc & { user: UserContentStateView | null };
 
 function readGuestBookmarks(): string[] {
   try {
@@ -99,6 +94,7 @@ export default function App() {
   // Data State
   const [catalogExams, setCatalogExams] = useState<CatalogExam[]>([]);
   const [catalogLessons, setCatalogLessons] = useState<CatalogLesson[]>([]);
+  const [catalogTips, setCatalogTips] = useState<CatalogTip[]>([]);
   const [exams, setExams] = useState<ExamViewModel[]>([]);
   const [vocabList, setVocabList] = useState<VocabItem[]>([]);
   const [historyList, setHistoryList] = useState<ExamAttemptRecord[]>([]);
@@ -108,13 +104,6 @@ export default function App() {
   const [hasAccountData, setHasAccountData] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
-
-  // Filters State for Lesen & Hören
-  const [selectedLevel, setSelectedLevel] = useState<ExamLevel>('all');
-  const [selectedTheme, setSelectedTheme] = useState<ExamProvider | 'all'>('all');
-  const [selectedDuration, setSelectedDuration] = useState<ExamDurationFilter>('all');
-  const [selectedStatus, setSelectedStatus] = useState<ExamStatus>('all');
-  const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Modals & Active Test
   const [selectedExamForModal, setSelectedExamForModal] = useState<ExamViewModel | null>(null);
@@ -126,7 +115,8 @@ export default function App() {
     mode: 'timed' | 'practice';
   } | null>(null);
   const [runningLesson, setRunningLesson] = useState<{
-    lesson: CatalogLesson;
+    kind: 'lesson' | 'tip';
+    lesson: CatalogLesson | CatalogTip;
     blocks: Awaited<ReturnType<typeof getLessonContent>>['blocks'];
     glossary: Awaited<ReturnType<typeof getLessonContent>>['glossary'];
   } | null>(null);
@@ -154,48 +144,53 @@ export default function App() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  useEffect(() => {
-    let active = true;
-    if (!authReady) return () => { active = false; };
+  const loadCatalog = useCallback(async () => {
+    if (!authReady) return;
     setCatalogLoading(true);
     setCatalogExams([]);
     setCatalogLessons([]);
+    setCatalogTips([]);
     setExams([]);
-    const loadCatalog = async () => {
-      try {
-        const [examItems, lessonItems] = await Promise.all([
-          listExams({ skill: 'all' }),
-          listLessons({ skill: 'all' }),
-        ]);
-        if (!active) return;
-        const guestBookmarks = readGuestBookmarks();
-        const examsWithGuestBookmarks = examItems.map((exam) => ({
-          ...exam,
-          user: exam.user ?? (guestBookmarks.includes(exam.id)
-            ? { status: 'not-started' as const, saved: true }
-            : null),
-        }));
-        const lessonsWithGuestBookmarks = lessonItems.map((lesson) => ({
-          ...lesson,
-          user: lesson.user ?? (guestBookmarks.includes(lesson.id)
-            ? { status: 'not-started' as const, saved: true }
-            : null),
-        }));
-        setCatalogExams(examsWithGuestBookmarks);
-        setCatalogLessons(lessonsWithGuestBookmarks);
-        setExams(examsWithGuestBookmarks.map(toExamViewModel));
-        setCatalogError(null);
-      } catch (error) {
-        if (active) {
-          setCatalogError(error instanceof Error ? error.message : 'Không tải được thư viện nội dung.');
-        }
-      } finally {
-        if (active) setCatalogLoading(false);
-      }
-    };
-    void loadCatalog();
-    return () => { active = false; };
+    try {
+      const [examItems, lessonItems, tipItems] = await Promise.all([
+        listExams({ skill: 'all' }),
+        listLessons({ skill: 'all' }),
+        listTipps({ skill: 'all' }),
+      ]);
+      const guestBookmarks = readGuestBookmarks();
+      const examsWithGuestBookmarks = examItems.map((exam) => ({
+        ...exam,
+        user: exam.user ?? (guestBookmarks.includes(exam.id)
+          ? { status: 'not-started' as const, saved: true }
+          : null),
+      }));
+      const lessonsWithGuestBookmarks = lessonItems.map((lesson) => ({
+        ...lesson,
+        user: lesson.user ?? (guestBookmarks.includes(lesson.id)
+          ? { status: 'not-started' as const, saved: true }
+          : null),
+      }));
+      const tipsWithGuestBookmarks = tipItems.map((tip) => ({
+        ...tip,
+        user: tip.user ?? (guestBookmarks.includes(tip.id)
+          ? { status: 'not-started' as const, saved: true }
+          : null),
+      }));
+      setCatalogExams(examsWithGuestBookmarks);
+      setCatalogLessons(lessonsWithGuestBookmarks);
+      setCatalogTips(tipsWithGuestBookmarks);
+      setExams(examsWithGuestBookmarks.map(toExamViewModel));
+      setCatalogError(null);
+    } catch (error) {
+      setCatalogError(error instanceof Error ? error.message : 'Không tải được thư viện nội dung.');
+    } finally {
+      setCatalogLoading(false);
+    }
   }, [authReady, authUser?.uid]);
+
+  useEffect(() => {
+    void loadCatalog();
+  }, [loadCatalog]);
 
   useEffect(() => {
     let active = true;
@@ -363,73 +358,38 @@ export default function App() {
 
   const handleOpenLesson = async (lessonId: string) => {
     try {
+      const tip = catalogTips.find((item) => item.id === lessonId);
+      if (tip) {
+        const content = await getTipContent(lessonId);
+        const guestProgress = !tip.user && localStorage.getItem(`tiengduc.tipProgress.${lessonId}`);
+        const user = tip.user ?? (guestProgress ? JSON.parse(guestProgress) as UserContentStateView : null);
+        setRunningLesson({
+          kind: 'tip',
+          lesson: { ...tip, user },
+          blocks: content.blocks,
+          glossary: content.glossary,
+        });
+        return;
+      }
       const lesson = catalogLessons.find((item) => item.id === lessonId);
-      if (!lesson) throw new Error('Không tìm thấy bài học.');
+      if (!lesson) throw new Error('Không tìm thấy nội dung.');
       const content = await getLessonContent(lessonId);
       const guestProgress = !lesson.user && localStorage.getItem(`tiengduc.lessonProgress.${lessonId}`);
       const user = lesson.user ?? (guestProgress ? JSON.parse(guestProgress) as UserContentStateView : null);
       setRunningLesson({
+        kind: 'lesson',
         lesson: { ...lesson, user },
         blocks: content.blocks,
         glossary: content.glossary,
       });
     } catch (error) {
-      showToast('Không thể mở bài học', error instanceof Error ? error.message : undefined);
+      showToast('Không thể mở nội dung', error instanceof Error ? error.message : undefined);
     }
-  };
-
-  // Filter Logic for Lesen & Hören
-  const filteredExams = exams.filter((exam) => {
-    // Skill match
-    // Level match
-    const matchesSkill = exam.skill === 'lesen';
-    const matchesLevel =
-      selectedLevel === 'all' || exam.level.toLowerCase() === selectedLevel.toLowerCase();
-
-    // Theme match
-    const matchesTheme =
-      selectedTheme === 'all' || (exam.theme ?? exam.provider) === selectedTheme;
-
-    // Status match
-    const matchesStatus =
-      selectedStatus === 'all' || exam.status === selectedStatus;
-
-    // Duration match
-    let matchesDuration = true;
-    if (selectedDuration === 'under30') {
-      matchesDuration = exam.durationMinutes <= 30;
-    } else if (selectedDuration === '60-65') {
-      matchesDuration = exam.durationMinutes >= 60 && exam.durationMinutes <= 65;
-    } else if (selectedDuration === '90') {
-      matchesDuration = exam.durationMinutes >= 90;
-    }
-
-    // Search query
-    const matchesSearch =
-      searchQuery === '' ||
-      exam.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      exam.description.toLowerCase().includes(searchQuery.toLowerCase());
-
-    return (
-      matchesLevel &&
-      matchesSkill &&
-      matchesTheme &&
-      matchesStatus &&
-      matchesDuration &&
-      matchesSearch
-    );
-  });
-
-  const resetFilters = () => {
-    setSelectedLevel('all');
-    setSelectedTheme('all');
-    setSelectedDuration('all');
-    setSelectedStatus('all');
-    setSearchQuery('');
   };
 
   const savedCount = exams.filter((t) => t.saved).length +
-    catalogLessons.filter((lesson) => lesson.user?.saved).length;
+    catalogLessons.filter((lesson) => lesson.user?.saved).length +
+    catalogTips.filter((tip) => tip.user?.saved).length;
   const completedCount = exams.filter((t) => t.status === 'completed').length;
 
   if (runningExam) {
@@ -497,12 +457,13 @@ export default function App() {
       <>
         <Toast toasts={toasts} onDismiss={handleDismissToast} />
         <LessonViewer
-          lesson={runningLesson.lesson}
+          lesson={runningLesson.lesson as CatalogLesson}
           blocks={runningLesson.blocks}
           glossary={runningLesson.glossary}
           onClose={() => setRunningLesson(null)}
           onSaveVocab={handleAddVocab}
           onShowToast={showToast}
+          contentKind={runningLesson.kind}
         />
       </>
     );
@@ -538,237 +499,56 @@ export default function App() {
 
         {/* Dynamic Main Body Content */}
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* TAB 1: LESEN (Reading) - Exact Replica of Attached Mockup */}
+          {/* TAB: LESEN (Reading) */}
           {activeNav === 'lesen' && (
-            <>
-              {/* HeaderSection */}
-              <div className="mb-8">
-                <div className="text-center max-w-3xl mx-auto">
-                  <h1 className="text-3xl sm:text-5xl font-black tracking-tight cosmic-text-gradient font-display drop-shadow">
-                    Lesen
-                  </h1>
-                  <p className="text-xs sm:text-sm text-[#a8a6b7] mt-3 max-w-2xl leading-relaxed">
-                    Bộ sưu tập đề thi thử kỹ năng Đọc (Lesen) định dạng chuẩn Goethe và
-                    telc có đáp án và giải thích chi tiết
-                  </p>
-                </div>
-              </div>
-
-              {/* SearchAndFilters Panel */}
-              <section className="reflect-panel rounded-2xl p-4 sm:p-5 mb-8 space-y-4">
-                <div className="w-full flex flex-col gap-3.5">
-                  {/* Row 1: Search & Status dropdown */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 w-full">
-                    {/* Search bar */}
-                    <div className="relative flex-1">
-                      <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#918ea0]" />
-                      <input
-                        type="text"
-                        placeholder="Tìm kiếm đề thi theo tên bài, chủ đề..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full pl-8 pr-3 py-2 text-xs sm:text-sm bg-[#10093a] border border-[#9382ff]/20 rounded-xl text-[#f4f0ff] placeholder-[#918ea0] focus:outline-none focus:ring-1 focus:ring-[#9382ff] focus:border-[#9382ff] transition-all"
-                      />
-                    </div>
-
-                    {/* Status Dropdown */}
-                    <div className="relative w-full sm:w-64">
-                      <select
-                        value={selectedStatus}
-                        onChange={(e) =>
-                          setSelectedStatus(e.target.value as ExamStatus)
-                        }
-                        className="w-full pl-3.5 pr-8 py-2 text-xs sm:text-sm bg-[#10093a] border border-[#9382ff]/20 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#9382ff] focus:border-[#9382ff] transition-all font-semibold text-[#f4f0ff] cursor-pointer appearance-none"
-                      >
-                        <option className="bg-[#060317] text-[#f4f0ff]" value="all">
-                          Tất cả trạng thái
-                        </option>
-                        <option className="bg-[#060317] text-[#f4f0ff]" value="in-progress">
-                          Đang làm
-                        </option>
-                        <option className="bg-[#060317] text-[#f4f0ff]" value="completed">
-                          Hoàn thành
-                        </option>
-                        <option className="bg-[#060317] text-[#f4f0ff]" value="not-started">
-                          Chưa làm
-                        </option>
-                      </select>
-                      <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-[#9382ff]">
-                        <ChevronDown className="w-4 h-4" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Row 2: CẤP ĐỘ Chips */}
-                  <div className="border-t border-[#9382ff]/10 pt-3.5">
-                    <div className="flex min-h-7 flex-wrap items-center gap-1.5 text-[10px] font-mono uppercase text-[#918ea0]">
-                      <span className="w-[72px] shrink-0 font-bold">CẤP ĐỘ:</span>
-                      {['all', 'a1', 'a2', 'b1', 'b2', 'c1'].map((level) => (
-                        <button
-                          key={level}
-                          onClick={() => setSelectedLevel(level as ExamLevel)}
-                          className={`inline-flex h-7 items-center justify-center whitespace-nowrap rounded-full px-3 text-[10px] font-mono cursor-pointer transition-all ${
-                            selectedLevel === level
-                              ? 'bg-[#9382ff] text-[#030014] font-bold shadow-xs'
-                              : 'bg-[#10093a] border border-[#9382ff]/15 text-[#a8a6b7] hover:text-[#f4f0ff]'
-                          }`}
-                          type="button"
-                        >
-                          {level === 'all' ? 'Tất cả' : level.toUpperCase()}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Row 3: CHỦ ĐỀ / ĐƠN VỊ THI Chips */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#9382ff]/10 pt-3 w-full">
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                      <span className="w-[72px] shrink-0 text-[10px] font-mono font-bold text-[#918ea0] uppercase whitespace-nowrap">
-                        CHỦ ĐỀ:
-                      </span>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {['all', 'goethe', 'telc', 'oesd', 'testdaf'].map((p) => {
-                          const isSelected = selectedTheme === p;
-                          const label =
-                            p === 'all'
-                              ? 'Tất cả'
-                              : p === 'goethe'
-                              ? 'Goethe'
-                              : p === 'telc'
-                              ? 'telc'
-                              : p === 'oesd'
-                              ? 'ÖSD'
-                              : 'TestDaF';
-
-                          return (
-                            <button
-                              key={p}
-                              onClick={() => setSelectedTheme(p as ExamProvider | 'all')}
-                              className={`inline-flex h-7 items-center justify-center rounded-full px-3 text-[10px] font-mono font-semibold whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
-                                isSelected
-                                  ? 'bg-[#9382ff] text-[#030014] shadow-[0_0_12px_rgba(147,130,255,0.4)]'
-                                  : 'bg-[#10093a] text-[#a8a6b7] hover:text-[#f4f0ff] hover:bg-[#180e55] border border-[#9382ff]/15'
-                              }`}
-                              type="button"
-                            >
-                              {label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                  </div>
-
-                  {/* Row 4: THỜI GIAN Chips */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#9382ff]/10 pt-3 w-full">
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                      <span className="w-[72px] shrink-0 text-[10px] font-mono font-bold text-[#918ea0] uppercase whitespace-nowrap">
-                        THỜI GIAN:
-                      </span>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {[
-                          { key: 'all', label: 'Tất cả' },
-                          { key: 'under30', label: '≤ 30 phút' },
-                          { key: '60-65', label: '60–65 phút' },
-                          { key: '90', label: '90 phút' },
-                        ].map((t) => {
-                          const isSelected = selectedDuration === t.key;
-                          return (
-                            <button
-                              key={t.key}
-                              onClick={() =>
-                                setSelectedDuration(t.key as ExamDurationFilter)
-                              }
-                              className={`inline-flex h-7 items-center justify-center rounded-full px-3 text-[10px] font-mono font-semibold whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
-                                isSelected
-                                  ? 'bg-[#9382ff] text-[#030014] shadow-[0_0_12px_rgba(147,130,255,0.4)]'
-                                  : 'bg-[#10093a] text-[#a8a6b7] hover:text-[#f4f0ff] hover:bg-[#180e55] border border-[#9382ff]/15'
-                              }`}
-                              type="button"
-                            >
-                              {t.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              {/* ExamCardsGrid */}
-              {catalogLoading ? (
-                <div className="reflect-panel rounded-2xl p-10 text-center text-sm">Đang tải thư viện đề thi…</div>
-              ) : catalogError ? (
-                <div className="reflect-panel rounded-2xl p-10 text-center">
-                  <h3 className="font-bold text-[#f4f0ff]">Không tải được thư viện đề thi</h3>
-                  <p className="mt-2 text-sm text-[#a8a6b7]">{catalogError}</p>
-                </div>
-              ) : filteredExams.length > 0 ? (
-                <div className="gap-6 flex-col flex" id="examCardsGrid">
-                  {filteredExams.map((exam) => (
-                    <ExamCard
-                      key={exam.id}
-                      exam={exam}
-                      onToggleBookmark={handleToggleBookmark}
-                      onOpenExamModal={(t) => setSelectedExamForModal(t)}
-                    />
-                  ))}
-                </div>
-              ) : (
-                /* Empty state when filters return 0 results */
-                <div className="reflect-panel rounded-2xl p-10 text-center max-w-xl mx-auto my-6">
-                  <Search className="w-10 h-10 text-[#918ea0] mx-auto mb-3 opacity-60" />
-                  <h3 className="text-base font-bold text-[#f4f0ff] font-display">
-                    Không tìm thấy đề thi phù hợp
-                  </h3>
-                  <p className="text-xs text-[#a8a6b7] mt-1 mb-4">
-                    Thử đổi cấp độ, đơn vị tổ chức thi hoặc xóa bộ lọc để xem các đề
-                    thi khác.
-                  </p>
-                  <button
-                    onClick={resetFilters}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[5px] bg-[#5046e4] hover:bg-[#5f55ed] text-white text-xs font-bold transition-all shadow-[0_0_12px_rgba(80,70,228,0.4)] cursor-pointer"
-                    type="button"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Đặt lại tất cả bộ lọc</span>
-                  </button>
-                </div>
+            <SkillLibraryPage
+              {...lessonsConfig}
+              lessons={catalogLessons.filter(
+                (lesson) => lesson.skill === 'lesen' && lesson.track === 'practice'
               )}
-            </>
+              tips={catalogTips.filter((tip) => tip.skill === 'lesen')}
+              exams={catalogExams.filter((exam) => exam.skill === 'lesen').map(toExamViewModel)}
+              catalogLoading={catalogLoading}
+              catalogError={catalogError}
+              onOpenLesson={(lesson) => void handleOpenLesson(lesson.id)}
+              onToggleLessonBookmark={(lessonId) => void handleToggleLessonBookmark(lessonId)}
+              onToggleExamBookmark={(examId) => void handleToggleBookmark(examId)}
+              onStartExam={(exam) => setSelectedExamForModal(exam)}
+              onRetry={() => void loadCatalog()}
+            />
           )}
 
-          {/* TAB: HÖREN / SCHREIBEN / SPRECHEN */}
-          {(activeNav === 'hoeren' ||
-            activeNav === 'schreiben' ||
-            activeNav === 'sprechen') && (
-            activeNav === 'hoeren' ? (
-              <SkillOverviewView
-                hoerenExams={catalogExams.filter((exam) => exam.skill === 'hoeren').map(toExamViewModel)}
-                hearingLessons={catalogLessons
-                  .filter((lesson) => lesson.skill === 'hoeren')
-                  .map(toHearingLesson)}
-                strategyLessons={catalogLessons.filter(
-                  (lesson) => lesson.skill === 'hoeren' && lesson.track === 'strategy'
-                )}
-                onOpenLesson={handleOpenLesson}
-                onToggleLessonBookmark={(lessonId) => void handleToggleLessonBookmark(lessonId)}
-                onStartExam={(exam) => setSelectedExamForModal(exam)}
-                catalogLoading={catalogLoading}
-                catalogError={catalogError}
-              />
-            ) : (
-              <LessonsCatalogView
-                skill={activeNav}
-                loading={catalogLoading}
-                error={catalogError}
-                lessons={catalogLessons.filter((lesson) => lesson.skill === activeNav)}
-                onOpenLesson={(lesson) => void handleOpenLesson(lesson.id)}
-                onToggleBookmark={(lessonId) => void handleToggleLessonBookmark(lessonId)}
-              />
-            )
+          {/* TAB: HÖREN (Listening) */}
+          {activeNav === 'hoeren' && (
+            <SkillLibraryPage
+              {...hoerenConfig}
+              lessons={catalogLessons.filter(
+                (lesson) => lesson.skill === 'hoeren' && lesson.track === 'practice'
+              )}
+              tips={catalogTips.filter((tip) => tip.skill === 'hoeren')}
+              exams={catalogExams.filter((exam) => exam.skill === 'hoeren').map(toExamViewModel)}
+              catalogLoading={catalogLoading}
+              catalogError={catalogError}
+              onOpenLesson={(lesson) => void handleOpenLesson(lesson.id)}
+              onToggleLessonBookmark={(lessonId) => void handleToggleLessonBookmark(lessonId)}
+              onToggleExamBookmark={(examId) => void handleToggleBookmark(examId)}
+              onStartExam={(exam) => setSelectedExamForModal(exam)}
+              onRetry={() => void loadCatalog()}
+            />
+          )}
+
+          {/* TAB: SCHREIBEN / SPRECHEN */}
+          {(activeNav === 'schreiben' || activeNav === 'sprechen') && (
+            <LessonsCatalogView
+              skill={activeNav}
+              loading={catalogLoading}
+              error={catalogError}
+              lessons={catalogLessons.filter(
+                (lesson) => lesson.skill === activeNav && lesson.track === 'practice'
+              )}
+              onOpenLesson={(lesson) => void handleOpenLesson(lesson.id)}
+              onToggleBookmark={(lessonId) => void handleToggleLessonBookmark(lessonId)}
+            />
           )}
 
           {/* TAB: WORTSCHATZ (Vocabulary) */}
@@ -794,14 +574,15 @@ export default function App() {
 
           {/* TAB: TIPPS & TRICKS (Exam Tips) */}
           {activeNav === 'tipps' && (
-            <LessonsCatalogView
-              skill="lesen"
-              title="Chiến thuật & mẹo làm bài"
+            <StrategyTipsView
+              title="Mẹo làm bài thi"
+              subtitle="Tổng hợp chiến thuật và mẹo ghi điểm cho từng kỹ năng."
+              showSkill
+              tips={catalogTips}
               loading={catalogLoading}
               error={catalogError}
-              lessons={catalogLessons.filter((lesson) => lesson.track === 'strategy')}
-              onOpenLesson={(lesson) => void handleOpenLesson(lesson.id)}
-              onToggleBookmark={(lessonId) => void handleToggleLessonBookmark(lessonId)}
+              onOpenTip={(tip) => void handleOpenLesson(tip.id)}
+              onRetry={() => void loadCatalog()}
             />
           )}
 

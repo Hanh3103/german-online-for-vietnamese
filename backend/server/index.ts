@@ -3,14 +3,16 @@ import express from 'express';
 import cors from 'cors';
 import { adminExamsRouter } from './routes/admin/exams.js';
 import { adminLessonsRouter } from './routes/admin/lessons.js';
+import { adminTippsRouter } from './routes/admin/tipps.js';
 import { examsRouter } from './routes/public/exams.js';
 import { lessonsRouter } from './routes/public/lessons.js';
+import { tippsRouter } from './routes/public/tipps.js';
 import { vocabRouter } from './routes/public/vocab.js';
-import { bookmarksRouter, lessonBookmarkRouter, examBookmarkRouter } from './routes/me/bookmarks.js';
+import { bookmarksRouter, lessonBookmarkRouter, examBookmarkRouter, tipBookmarkRouter } from './routes/me/bookmarks.js';
 import { attemptsRouter, examSubmissionRouter } from './routes/me/attempts.js';
 import { meRouter } from './routes/me/stats.js';
 import { draftsRouter } from './routes/me/drafts.js';
-import { lessonProgressRouter } from './routes/me/progress.js';
+import { lessonProgressRouter, tipProgressRouter } from './routes/me/progress.js';
 import { notebookRouter } from './routes/me/notebook.js';
 
 const app = express();
@@ -31,9 +33,12 @@ app.get('/', (_req, res) => {
       '/api/exams/:examId',
       '/api/lessons',
       '/api/lessons/:lessonId',
+      '/api/tipps',
+      '/api/tipps/:tipId',
       '/api/admin/exams',
       '/api/admin/exams/:examId',
       '/api/admin/lessons',
+      '/api/admin/tipps',
       '/api/bookmarks',
       '/api/attempts',
       'POST /api/me/profile',
@@ -55,8 +60,12 @@ app.use('/api/exams', examBookmarkRouter);
 app.use('/api/exams', examSubmissionRouter);
 app.use('/api/lessons', lessonsRouter);
 app.use('/api/admin/lessons', adminLessonsRouter);
+app.use('/api/tipps', tippsRouter);
+app.use('/api/admin/tipps', adminTippsRouter);
 app.use('/api/lessons', lessonProgressRouter);
 app.use('/api/lessons', lessonBookmarkRouter);
+app.use('/api/tipps', tipProgressRouter);
+app.use('/api/tipps', tipBookmarkRouter);
 app.use('/api/bookmarks', bookmarksRouter);
 app.use('/api/attempts', attemptsRouter);
 app.use('/api/me', meRouter);

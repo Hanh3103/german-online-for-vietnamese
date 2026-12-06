@@ -47,9 +47,7 @@ function matchesSearch(item: ExamDoc, query?: string): boolean {
   if (!query) return true;
   const needle = query.toLocaleLowerCase();
   return item.title.toLocaleLowerCase().includes(needle) ||
-    item.description.vi.toLocaleLowerCase().includes(needle) ||
-    item.topics.some((topic) => topic.toLocaleLowerCase().includes(needle));
-}
+    item.description.vi.toLocaleLowerCase().includes(needle)}
 
 async function readUserState(userId: string, kind: 'exam', contentId: string) {
   const data = await readDocument('user_content_state', userContentStateId(userId, kind, contentId));

@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import type { ExamDoc } from '@tiengduc/api-contracts';
+import type { ExamContentDoc, ExamDoc } from '@tiengduc/api-contracts';
+import type { AnswerKeysDoc } from '../../models/content.js';
 import { db } from '../../firebase.js';
 import { requireAdmin } from '../../middleware/requireAdmin.js';
 import { allocatePublicId } from '../../services/publicIds.js';
@@ -20,6 +21,45 @@ adminExamsRouter.get('/', async (_req, res) => {
   } catch (error) {
     console.error('[GET /api/admin/exams]', error);
     res.status(500).json({ error: 'Failed to fetch exams' });
+  }
+});
+
+adminExamsRouter.get('/:examId', async (req, res) => {
+  try {
+    const current = await loadExam(req.params.examId);
+    if (!current) {
+      res.status(404).json({ error: 'Exam not found' });
+      return;
+    }
+    const [content, keys] = await Promise.all([
+      readDocument('exam_content', current.id),
+      readDocument('exam_keys', current.id),
+    ]);
+    if (!content || !keys) {
+      res.status(404).json({ error: 'Exam content or answer keys not found' });
+      return;
+    }
+    res.json({
+      catalog: current,
+      content: content as ExamContentDoc,
+      keys: keys as AnswerKeysDoc,
+    });
+  } catch (error) {
+    console.error('[GET /api/admin/exams/:examId]', error);
+    res.status(500).json({ error: 'Failed to fetch exam bundle' });
+  }
+});
+
+adminExamsRouter.post('/validate', async (req, res) => {
+  try {
+    res.json(validateExamBundle(req.body));
+  } catch (error) {
+    if (error instanceof ContentValidationError) {
+      res.status(400).json({ error: 'Invalid exam data', details: error.message });
+      return;
+    }
+    console.error('[POST /api/admin/exams/validate]', error);
+    res.status(500).json({ error: 'Failed to validate exam' });
   }
 });
 
@@ -86,6 +126,52 @@ adminExamsRouter.put('/:examId', async (req, res) => {
     }
     console.error('[PUT /api/admin/exams/:examId]', error);
     res.status(500).json({ error: 'Failed to update exam' });
+  }
+});
+
+adminExamsRouter.patch('/:examId/publish', async (req, res) => {
+  try {
+    const isPublished = req.body?.isPublished;
+    if (typeof isPublished !== 'boolean') {
+      res.status(400).json({ error: 'isPublished must be a boolean' });
+      return;
+    }
+    const current = await loadExam(req.params.examId);
+    if (!current) {
+      res.status(404).json({ error: 'Exam not found' });
+      return;
+    }
+    if (isPublished) {
+      const [content, keys] = await Promise.all([
+        readDocument('exam_content', current.id),
+        readDocument('exam_keys', current.id),
+      ]);
+      const parts = (content as ExamContentDoc | undefined)?.parts;
+      const keyMap = (keys as AnswerKeysDoc | undefined)?.keys;
+      if (!Array.isArray(parts) || parts.length === 0) {
+        res.status(400).json({ error: 'Cannot publish an exam without content parts' });
+        return;
+      }
+      if (!keyMap) {
+        res.status(400).json({ error: 'Cannot publish an exam without answer keys' });
+        return;
+      }
+      const missing = parts.flatMap((part) => part.items).find((item) => !keyMap[item.id]);
+      if (missing) {
+        res.status(400).json({ error: `Cannot publish: item ${missing.id} has no answer key` });
+        return;
+      }
+    }
+    const now = new Date().toISOString();
+    await db.collection('exams').doc(current.id).set(
+      { isPublished, updatedAt: now, updatedBy: req.uid },
+      { merge: true }
+    );
+    invalidateCatalog('exam');
+    res.json({ ...current, isPublished, updatedAt: now });
+  } catch (error) {
+    console.error('[PATCH /api/admin/exams/:examId/publish]', error);
+    res.status(500).json({ error: 'Failed to update exam visibility' });
   }
 });
 

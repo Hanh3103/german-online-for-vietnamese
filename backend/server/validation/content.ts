@@ -3,10 +3,11 @@ import type {
   ContentKind,
   ContentMode,
   LessonDoc,
+  TipDoc,
   ExamContentDoc,
   ExamDoc,
 } from '@tiengduc/api-contracts';
-import type { AnswerKeysDoc, LessonContentDoc } from '../models/content.js';
+import type { AnswerKeysDoc, LessonContentDoc, TipContentDoc } from '../models/content.js';
 
 export class ContentValidationError extends Error {
   constructor(message: string) {
@@ -46,8 +47,8 @@ function modes(value: unknown, kind: ContentKind): ContentMode[] {
   if (new Set(result).size !== result.length) {
     throw new ContentValidationError('availableModes must not contain duplicates');
   }
-  if (kind === 'lesson' && (result.length !== 1 || result[0] !== 'practice')) {
-    throw new ContentValidationError('Lessons must only allow practice mode');
+  if ((kind === 'lesson' || kind === 'tip') && (result.length !== 1 || result[0] !== 'practice')) {
+    throw new ContentValidationError('Lessons and tips must only allow practice mode');
   }
   return result;
 }
@@ -64,9 +65,6 @@ function validateCatalogBase(input: Record<string, unknown>, kind: ContentKind):
   if (!isRecord(input.description) || typeof input.description.vi !== 'string') {
     throw new ContentValidationError('description.vi must be a string');
   }
-  if (!Array.isArray(input.topics) || input.topics.some((topic) => typeof topic !== 'string')) {
-    throw new ContentValidationError('topics must be an array of strings');
-  }
   const availableModes = modes(input.availableModes, kind);
   if (!availableModes.includes(input.defaultMode as ContentMode)) {
     throw new ContentValidationError('availableModes must include defaultMode');
@@ -81,7 +79,6 @@ function validateCatalogBase(input: Record<string, unknown>, kind: ContentKind):
     level: level as CatalogBase['level'],
     title: requiredString(input.title, 'title'),
     description: input.description as CatalogBase['description'],
-    topics: input.topics as string[],
     ...(isRecord(input.cardNote) ? { cardNote: input.cardNote as CatalogBase['cardNote'] } : {}),
     ...(isRecord(input.cover) ? { cover: input.cover as CatalogBase['cover'] } : {}),
     availableModes,
@@ -247,7 +244,7 @@ export function validateLessonBundle(input: unknown): {
     throw new ContentValidationError('lesson keys id/version must match the catalog');
   }
   const track = requiredString(catalogInput.track, 'track');
-  if (!['strategy', 'vocabulary', 'grammar', 'culture'].includes(track)) {
+  if (!['practice', 'vocabulary', 'grammar', 'culture'].includes(track)) {
     throw new ContentValidationError('track is unsupported');
   }
   const theme = catalogInput.theme === undefined
@@ -285,6 +282,72 @@ export function validateLessonBundle(input: unknown): {
       track: track as LessonDoc['track'],
       order: integer(catalogInput.order, 'order'),
       ...(typeof catalogInput.unitId === 'string' ? { unitId: catalogInput.unitId } : {}),
+      estimatedMinutes: integer(catalogInput.estimatedMinutes, 'estimatedMinutes', 1),
+      stats: {
+        blockCount: blocks.length,
+        exerciseCount: exercises,
+        vocabCount: blocks.reduce(
+          (total, block) => total + (isRecord(block) && block.type === 'vocab' && Array.isArray(block.entryIds) ? block.entryIds.length : 0),
+          0
+        ),
+      },
+    },
+    content,
+    keys,
+  };
+}
+
+export function validateTipBundle(input: unknown): {
+  catalog: TipDoc;
+  content: TipContentDoc;
+  keys: AnswerKeysDoc;
+} {
+  if (!isRecord(input) || !isRecord(input.catalog) || !isRecord(input.content) || !isRecord(input.keys)) {
+    throw new ContentValidationError('Body must contain catalog, content, and keys objects');
+  }
+  const base = validateCatalogBase(input.catalog, 'tip');
+  const catalogInput = input.catalog;
+  const content = input.content as unknown as TipContentDoc;
+  const keys = input.keys as unknown as AnswerKeysDoc;
+  if (content.tipId !== base.id || content.version !== base.version || !Array.isArray(content.blocks)) {
+    throw new ContentValidationError('tip content id/version must match the catalog');
+  }
+  if (keys.contentId !== base.id || keys.version !== base.version || !isRecord(keys.keys)) {
+    throw new ContentValidationError('tip keys id/version must match the catalog');
+  }
+  const theme = catalogInput.theme === undefined
+    ? undefined
+    : requiredString(catalogInput.theme, 'theme');
+  const blocks = content.blocks;
+  const blockIds = new Set<string>();
+  let exercises = 0;
+  const itemIds = new Set<string>();
+  for (const block of blocks) {
+    if (!isRecord(block) || typeof block.id !== 'string' || blockIds.has(block.id)) {
+      throw new ContentValidationError('tip block ids must be unique');
+    }
+    blockIds.add(block.id);
+    if (block.type === 'exercise') {
+      exercises++;
+      if (!Array.isArray(block.items)) throw new ContentValidationError('exercise blocks require items');
+      for (const item of block.items) {
+        if (!isItem(item) || itemIds.has(item.id)) {
+          throw new ContentValidationError('tip exercise items must have unique valid ids');
+        }
+        itemIds.add(item.id);
+        if (catalogInput.isPublished && !keys.keys[item.id]) {
+          throw new ContentValidationError(`Published tip exercise ${item.id} has no answer key`);
+        }
+      }
+    }
+  }
+  return {
+    catalog: {
+      ...base,
+      kind: 'tip',
+      ...(theme ? { theme } : {}),
+      ...(catalogInput.skill ? { skill: catalogInput.skill as TipDoc['skill'] } : {}),
+      order: integer(catalogInput.order, 'order'),
       estimatedMinutes: integer(catalogInput.estimatedMinutes, 'estimatedMinutes', 1),
       stats: {
         blockCount: blocks.length,
