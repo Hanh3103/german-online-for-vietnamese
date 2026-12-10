@@ -34,6 +34,13 @@ export interface AdminLessonContentDoc {
   blocks: LessonBlock[];
 }
 
+/** Mirrors backend `TipContentDoc`. */
+export interface AdminTipContentDoc {
+  tipId: string;
+  version: number;
+  blocks: LessonBlock[];
+}
+
 export interface AdminExamBundle {
   catalog: ExamDoc;
   content: ExamContentDoc;
@@ -48,7 +55,7 @@ export interface AdminLessonBundle {
 
 export interface AdminTipBundle {
   catalog: TipDoc;
-  content: AdminLessonContentDoc; // reuse structure (tipId in content validated server-side)
+  content: AdminTipContentDoc;
   keys: AdminAnswerKeysDoc;
 }
 

@@ -22,6 +22,7 @@
     "clean": "node -e \"const fs=require('node:fs'); for (const path of ['frontend/dist','backend/dist']) fs.rmSync(path,{recursive:true,force:true})\"",
     "lint": "npm run lint --workspace frontend && npm run lint --workspace backend",
     "seed": "npm run seed --workspace backend",
+    "seed:grammar": "npm run seed:grammar --workspace backend",
     "test": "npm run test --workspace backend",
     "test:server": "npm run test --workspace backend"
   },

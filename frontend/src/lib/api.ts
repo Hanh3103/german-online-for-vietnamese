@@ -91,7 +91,7 @@ export function getExam(examId: string) {
   );
 }
 
-export function startExam(examId: string, mode: ContentMode) {
+export function startExam(examId: string, mode: ContentMode, options?: { forceNew?: boolean }) {
   return apiRequest<{
     exam: ExamFrontendView;
     content: ExamContentDoc;
@@ -99,7 +99,7 @@ export function startExam(examId: string, mode: ContentMode) {
     glossary: Record<string, VocabEntry>;
   }>(`/api/exams/${encodeURIComponent(examId)}/start`, {
     method: 'POST',
-    body: JSON.stringify({ mode }),
+    body: JSON.stringify({ mode, ...(options?.forceNew ? { forceNew: true } : {}) }),
   });
 }
 
@@ -143,6 +143,11 @@ export function submitExam(examId: string, data: {
     streak: { current: number; longest: number; qualifiedToday: boolean } | null;
     glossary?: Record<string, VocabEntry>;
     transcripts?: Record<string, { body: string; vocabIds?: string[] }>;
+    userState?: {
+      status: 'not-started' | 'in-progress' | 'completed';
+      progress: { done: number; total: number; percentage: number };
+      lastScore: { raw: number; max: number; percentage: number };
+    };
   }>(`/api/exams/${encodeURIComponent(examId)}/submit`, {
     method: 'POST',
     body: JSON.stringify(data),
@@ -181,6 +186,8 @@ export function getLessonContent(lessonId: string) {
 export function saveLessonProgress(lessonId: string, data: {
   lastBlockIndex: number;
   doneBlockIds: string[];
+  questionCorrect?: number;
+  questionTotal?: number;
 }) {
   return apiRequest<{
     status: string;
@@ -304,6 +311,17 @@ export function saveVocabulary(entryId: string, source?: {
   return apiRequest<{ entryId: string; savedAt: string; sources: unknown[] }>(
     `/api/vocab/notebook/${encodeURIComponent(entryId)}`,
     { method: 'PUT', body: JSON.stringify({ ...(source ? { source } : {}) }) }
+  );
+}
+
+export function saveCustomVocabulary(data: {
+  lemma: string;
+  meaningVi: string;
+  source?: { kind: ContentKind; contentId: string; stimulusId?: string; sentence?: string };
+}) {
+  return apiRequest<{ entryId: string; lemma: string; meaningVi: string; savedAt: string; sources: unknown[] }>(
+    '/api/vocab/notebook/custom',
+    { method: 'POST', body: JSON.stringify(data) }
   );
 }
 

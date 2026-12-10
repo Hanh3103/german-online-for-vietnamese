@@ -26,6 +26,8 @@ lessonProgressRouter.put('/:lessonId/progress', async (req, res) => {
     }
     const lastBlockIndex = Number(req.body?.lastBlockIndex);
     const doneBlockIds = req.body?.doneBlockIds;
+    const questionCorrect = Number(req.body?.questionCorrect);
+    const questionTotal = Number(req.body?.questionTotal);
     const blockIds = bundle.content.blocks.map((block) => block.id);
     if (
       !Number.isInteger(lastBlockIndex) ||
@@ -39,6 +41,10 @@ lessonProgressRouter.put('/:lessonId/progress', async (req, res) => {
     }
     const uniqueDone = [...new Set(doneBlockIds as string[])];
     const complete = blockIds.length > 0 && uniqueDone.length === blockIds.length;
+    const hasQuestionProgress = Number.isFinite(questionCorrect) && Number.isFinite(questionTotal) && questionTotal > 0;
+    const progress = hasQuestionProgress
+      ? progressView(Math.max(0, Math.min(questionCorrect, questionTotal)), questionTotal)
+      : progressView(uniqueDone.length, blockIds.length);
     const now = new Date();
     const stateRef = db.collection('user_content_state')
       .doc(userContentStateId(req.uid!, 'lesson', bundle.lesson.id));
@@ -57,15 +63,14 @@ lessonProgressRouter.put('/:lessonId/progress', async (req, res) => {
         userId: req.uid,
         kind: 'lesson',
         contentId: bundle.lesson.id,
-        skill: bundle.lesson.skill,
+        ...(bundle.lesson.skill ? { skill: bundle.lesson.skill } : {}),
         saved: state?.saved ?? false,
         ...(state?.savedAt ? { savedAt: state.savedAt } : {}),
         status,
-        progress: progressView(uniqueDone.length, blockIds.length),
+        progress,
         lastBlockIndex,
         doneBlockIds: uniqueDone,
         ...(complete ? { completedAt: state?.completedAt ?? now.toISOString() } : {}),
-        attemptCount: 0,
         updatedAt: now.toISOString(),
       };
       transaction.set(stateRef, updated, { merge: true });
@@ -143,7 +148,7 @@ tipProgressRouter.put('/:tipId/progress', async (req, res) => {
         userId: req.uid,
         kind: 'tip',
         contentId: bundle.tip.id,
-        skill: bundle.tip.skill,
+        ...(bundle.tip.skill ? { skill: bundle.tip.skill } : {}),
         saved: state?.saved ?? false,
         ...(state?.savedAt ? { savedAt: state.savedAt } : {}),
         status,
@@ -151,7 +156,6 @@ tipProgressRouter.put('/:tipId/progress', async (req, res) => {
         lastBlockIndex,
         doneBlockIds: uniqueDone,
         ...(complete ? { completedAt: state?.completedAt ?? now.toISOString() } : {}),
-        attemptCount: 0,
         updatedAt: now.toISOString(),
       };
       transaction.set(stateRef, updated, { merge: true });

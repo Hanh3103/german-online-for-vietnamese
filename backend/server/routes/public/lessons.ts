@@ -17,8 +17,8 @@ function stringQuery(value: unknown): string | undefined {
 function matchesSearch(lesson: LessonDoc, query?: string): boolean {
   if (!query) return true;
   const needle = query.toLocaleLowerCase();
-  return lesson.title.toLocaleLowerCase().includes(needle) ||
-    lesson.description.vi.toLocaleLowerCase().includes(needle)}
+  return lesson.title.toLocaleLowerCase().includes(needle);
+}
 
 async function getGlossary(ids: string[]) {
   if (!ids.length) return {};
@@ -79,7 +79,7 @@ lessonsRouter.get('/', optionalAuth, async (req, res) => {
         user: req.uid ? toStateView(states.get(lesson.id)) : null,
       }))
       .filter((lesson) => !status || status === 'all' || lesson.user?.status === status)
-      .sort((left, right) => left.order - right.order || left.title.localeCompare(right.title));
+      .sort((left, right) => left.title.localeCompare(right.title));
     res.json(items);
   } catch (error) {
     console.error('[GET /api/lessons]', error);

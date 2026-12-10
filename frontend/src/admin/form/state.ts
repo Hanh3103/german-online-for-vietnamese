@@ -8,11 +8,13 @@ import type {
   LessonDoc,
   LocalizedText,
   Stimulus,
+  TipDoc,
 } from '@tiengduc/api-contracts';
 import type {
   AdminAnswerKeysDoc,
   AdminExamBundle,
   AdminLessonBundle,
+  AdminTipBundle,
   PreviewKey,
 } from '../types';
 
@@ -43,6 +45,11 @@ export interface LessonFormState extends FormBase {
   blocks: LessonBlock[];
 }
 
+export interface TipFormState extends FormBase {
+  catalog: TipDoc;
+  blocks: LessonBlock[];
+}
+
 // ── Empty templates ───────────────────────────────────────────────────────────
 
 export function emptyPart(number: number): ExamPart {
@@ -63,17 +70,14 @@ export function emptyExamForm(): ExamFormState {
       kind: 'exam',
       level: 'b1',
       title: '',
-      description: { vi: '' },
-      defaultMode: 'practice',
-      availableModes: ["practice"],
+      availableModes: ['timed', 'practice'],
+      defaultMode: 'timed',
       isPublished: false,
       version: 1,
       skill: 'lesen',
       provider: 'goethe',
       isProOnly: false,
-      examNumber: 1,
-      format: 'mini-test',
-      timing: { kind: 'countdown', durationMinutes: 20, allowPause: true, navigation: 'free' },
+      timing: { durationMinutes: 20, allowPause: true, navigation: 'free' },
       grading: { method: 'auto', passingPercentage: 60, maxScore: 0 },
       stats: { partCount: 0, itemCount: 0, itemTypeCounts: {}, vocabCount: 0 },
     },
@@ -91,15 +95,38 @@ export function emptyLessonForm(): LessonFormState {
       kind: 'lesson',
       level: 'b1',
       title: '',
-      description: { vi: '' },
       availableModes: ['practice'],
       defaultMode: "practice",
       isProOnly: false,
       isPublished: false,
       version: 1,
+      skill: 'lesen',
       track: 'practice',
-      order: 1,
+      theme: '',
       estimatedMinutes: 10,
+      stats: { blockCount: 0, exerciseCount: 0, vocabCount: 0 },
+    },
+    blocks: [{ id: 'block-1', type: 'text', body: { vi: '' }, format: 'markdown' }],
+    keys: {},
+    transcripts: {},
+    rubrics: {},
+  };
+}
+
+export function emptyTipForm(): TipFormState {
+  return {
+    catalog: {
+      id: 'new-tip',
+      kind: 'tip',
+      level: 'b1',
+      title: '',
+      availableModes: ['practice'],
+      defaultMode: 'practice',
+      isProOnly: false,
+      isPublished: false,
+      version: 1,
+      skill: 'lesen',
+      estimatedMinutes: 3,
       stats: { blockCount: 0, exerciseCount: 0, vocabCount: 0 },
     },
     blocks: [{ id: 'block-1', type: 'text', body: { vi: '' }, format: 'markdown' }],
@@ -122,6 +149,16 @@ export function examFormFromBundle(bundle: AdminExamBundle): ExamFormState {
 }
 
 export function lessonFormFromBundle(bundle: AdminLessonBundle): LessonFormState {
+  return {
+    catalog: structuredClone(bundle.catalog),
+    blocks: structuredClone(bundle.content.blocks),
+    keys: structuredClone(bundle.keys.keys),
+    transcripts: structuredClone(bundle.keys.transcripts ?? {}),
+    rubrics: structuredClone((bundle.keys.rubrics ?? {}) as Record<string, RubricForm>),
+  };
+}
+
+export function tipFormFromBundle(bundle: AdminTipBundle): TipFormState {
   return {
     catalog: structuredClone(bundle.catalog),
     blocks: structuredClone(bundle.content.blocks),
@@ -277,11 +314,6 @@ function cleanCatalogBase(catalog: CatalogBase): CatalogBase {
     kind: catalog.kind,
     level: catalog.level,
     title: catalog.title,
-    description: cleanLocalized(catalog.description),
-    ...(catalog.cardNote ? { cardNote: cleanLocalized(catalog.cardNote) } : {}),
-    ...(catalog.cover?.imageUrl?.trim()
-      ? { cover: { imageUrl: catalog.cover.imageUrl } }
-      : {}),
     availableModes: catalog.availableModes,
     defaultMode: catalog.defaultMode,
     isProOnly: catalog.isProOnly,
@@ -368,9 +400,6 @@ export function buildExamBundle(form: ExamFormState): AdminExamBundle {
     kind: 'exam',
     skill: form.catalog.skill,
     provider: form.catalog.provider,
-    examNumber: form.catalog.examNumber,
-    ...(form.catalog.setId?.trim() ? { setId: form.catalog.setId } : {}),
-    format: form.catalog.format,
     timing: form.catalog.timing,
     grading: {
       method: form.catalog.grading.method,
@@ -399,11 +428,9 @@ export function buildLessonBundle(form: LessonFormState): AdminLessonBundle {
   const catalog: LessonDoc = {
     ...base,
     kind: 'lesson',
-    ...(form.catalog.theme?.trim() ? { theme: form.catalog.theme } : {}),
+    theme: form.catalog.theme.trim(),
     ...(form.catalog.skill ? { skill: form.catalog.skill } : {}),
     track: form.catalog.track,
-    order: form.catalog.order,
-    ...(form.catalog.unitId?.trim() ? { unitId: form.catalog.unitId } : {}),
     estimatedMinutes: form.catalog.estimatedMinutes,
     stats: form.catalog.stats,
   };
@@ -412,6 +439,27 @@ export function buildLessonBundle(form: LessonFormState): AdminLessonBundle {
     catalog,
     content: {
       lessonId: catalog.id,
+      version: catalog.version,
+      blocks: form.blocks.map(cleanBlock),
+    },
+    keys: buildKeys(catalog.id, catalog.version, form.keys, form.transcripts, form.rubrics),
+  };
+}
+
+export function buildTipBundle(form: TipFormState): AdminTipBundle {
+  const base = cleanCatalogBase(form.catalog);
+  const catalog: TipDoc = {
+    ...base,
+    kind: 'tip',
+    ...(form.catalog.skill ? { skill: form.catalog.skill } : {}),
+    estimatedMinutes: form.catalog.estimatedMinutes,
+    stats: form.catalog.stats,
+  };
+
+  return {
+    catalog,
+    content: {
+      tipId: catalog.id,
       version: catalog.version,
       blocks: form.blocks.map(cleanBlock),
     },

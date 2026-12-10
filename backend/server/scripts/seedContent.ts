@@ -240,22 +240,14 @@ function examBundleFromLegacy(legacy: ExamSeedRecord, index: number): Bundle<Exa
     kind: 'exam',
     skill,
     provider,
-    examNumber: Number(legacy.id.match(/(\d+)$/)?.[1] ?? index + 1),
     level: legacy.level,
-    title: legacy.title,
-    description: text(legacy.description),
-    topics: [skill, legacy.level],
-    ...(legacy.targetScoreText && targetScore === undefined
-      ? { cardNote: text(legacy.targetScoreText) }
-      : {}),
+    title: legacy.title,    topics: [skill, legacy.level],
     availableModes: ['timed', 'practice'],
     defaultMode: 'timed',
     isProOnly: false,
     isPublished: !isListening,
     version: 1,
-    format: 'full-simulation',
     timing: {
-      kind: isListening ? 'audio-paced' : 'countdown',
       durationMinutes: Math.max(1, legacy.durationMinutes || 30),
       allowPause: false,
       navigation: isListening ? 'sequential' : 'free',
@@ -301,7 +293,7 @@ function lessonBundleFromLegacy(legacy: HearingLesson, index: number): Bundle<Le
     blocks.push({
       id: 'lesson-intro',
       type: 'text',
-      body: { vi: legacy.description },
+      body: { vi: legacy.title },
       format: 'markdown',
     });
   }
@@ -309,16 +301,14 @@ function lessonBundleFromLegacy(legacy: HearingLesson, index: number): Bundle<Le
     id: lessonId,
     kind: 'lesson',
     level: legacy.level.toLowerCase() as LessonDoc['level'],
-    title: legacy.title,
-    description: text(legacy.description),
-    topics: [slug(legacy.category ?? 'hoeren')],
+    title: legacy.title,    topics: [slug(legacy.category ?? 'hoeren')],
     availableModes: ['practice'],
     defaultMode: 'practice',
     isProOnly: false,
     isPublished: true,
     version: 1,
     skill: 'hoeren',
-    track: 'strategy',
+    track: 'practice',
     order: index + 1,
     estimatedMinutes: Math.max(1, Number(legacy.duration.match(/\d+/)?.[0] ?? 5)),
     stats: { blockCount: blocks.length, exerciseCount: 0, vocabCount: words.length },
@@ -328,19 +318,6 @@ function lessonBundleFromLegacy(legacy: HearingLesson, index: number): Bundle<Le
   return { catalog: validated.catalog, content: validated.content, keys: validated.keys };
 }
 
-function checkProviderDescriptions(exam: ExamDoc) {
-  const names: Record<string, string[]> = {
-    goethe: ['telc', 'ÖSD', 'TestDaF'],
-    telc: ['Goethe', 'ÖSD', 'TestDaF'],
-    oesd: ['Goethe', 'telc', 'TestDaF'],
-    examdaf: ['Goethe', 'telc', 'ÖSD'],
-  };
-  const description = exam.description.vi.toLocaleLowerCase();
-  const mismatch = names[exam.provider].find((name) => description.includes(name.toLocaleLowerCase()));
-  if (mismatch) {
-    throw new Error(`Exam ${exam.id} description mentions ${mismatch}, but provider is ${exam.provider}`);
-  }
-}
 
 async function seed() {
   const apply = process.argv.includes('--apply');
@@ -365,7 +342,6 @@ async function seed() {
   const skippedExams = examBundles.filter((bundle) => !bundle.catalog.isPublished);
   const lessonBundles = onlyExamId ? [] : INITIAL_HEARING_LESSONS.map(lessonBundleFromLegacy);
   const vocabularyToSeed = onlyExamId ? [] : vocabulary;
-  for (const bundle of readyExams) checkProviderDescriptions(bundle.catalog);
 
   console.log(`Validated ${readyExams.length} exams, ${lessonBundles.length} lessons, and ${vocabularyToSeed.length} vocabulary entries.`);
   if (skippedExams.length) {

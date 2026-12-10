@@ -10,8 +10,17 @@ import {
   VocabItem,
   ExamAttemptRecord,
 } from './types';
-import type { LessonDoc, ExamFrontendView, TipDoc, UserContentStateView } from '@tiengduc/api-contracts';
+import type {
+  AttemptView,
+  ExamContentDoc,
+  ExamFrontendView,
+  ExamItem,
+  LessonDoc,
+  TipDoc,
+  UserContentStateView,
+} from '@tiengduc/api-contracts';
 import {
+  checkExamAnswer,
   getApiToken,
   initializeMyProfile,
   getLessonContent,
@@ -25,9 +34,11 @@ import {
   removeVocabulary,
   setBookmark,
   startExam,
+  submitExam,
 } from './lib/api';
 import { useAuth } from './auth/AuthProvider';
 import { toExamViewModel } from './lib/adapters';
+import { useMediaQuery } from './lib/useMediaQuery';
 import { LeftSidebar } from './components/LeftSidebar';
 import { TopBar } from './components/TopBar';
 import { ExamModal } from './components/ExamModal';
@@ -90,6 +101,9 @@ export default function App() {
   // Navigation & Layout
   const [activeNav, setActiveNav] = useState<NavSection>('lesen');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  // Below the `lg` breakpoint the sidebar always stays in its compact icon form.
+  const isSmallScreen = useMediaQuery('(max-width: 1023px)');
+  const isSidebarCompact = isSidebarCollapsed || isSmallScreen;
 
   // Data State
   const [catalogExams, setCatalogExams] = useState<CatalogExam[]>([]);
@@ -107,12 +121,21 @@ export default function App() {
 
   // Modals & Active Test
   const [selectedExamForModal, setSelectedExamForModal] = useState<ExamViewModel | null>(null);
+  const [pendingModeConflict, setPendingModeConflict] = useState<{
+    exam: ExamViewModel;
+    mode: 'timed' | 'practice';
+  } | null>(null);
   const [runningExam, setRunningExam] = useState<{
     exam: ExamFrontendView;
     content: Awaited<ReturnType<typeof startExam>>['content'];
     draft: Record<string, unknown> | null;
     glossary: Awaited<ReturnType<typeof startExam>>['glossary'];
     mode: 'timed' | 'practice';
+    onlyItemIds?: string[];
+    disablePersistence?: boolean;
+    localRetry?: boolean;
+    retryReview?: Record<string, { correct?: boolean | null; points?: number; correctAnswer?: string; explanation?: { vi?: string; en?: string; de?: string } }>;
+    retryResults?: Record<string, { correct?: boolean | null; points?: number; correctAnswer?: string }>;
   } | null>(null);
   const [runningLesson, setRunningLesson] = useState<{
     kind: 'lesson' | 'tip';
@@ -120,6 +143,14 @@ export default function App() {
     blocks: Awaited<ReturnType<typeof getLessonContent>>['blocks'];
     glossary: Awaited<ReturnType<typeof getLessonContent>>['glossary'];
   } | null>(null);
+  const [examResult, setExamResult] = useState<{
+    exam: ExamFrontendView;
+    content: ExamContentDoc;
+    attempt: AttemptView & { id?: string; date?: string };
+    review: Record<string, { correct?: boolean | null; points?: number; correctAnswer?: string; explanation?: { vi?: string; en?: string; de?: string }; evidence?: { stimulusId?: string; quote?: string } }>;
+    mode: 'timed' | 'practice';
+  } | null>(null);
+  const [examReviewFilter, setExamReviewFilter] = useState<'all' | 'wrong' | 'unanswered' | 'correct'>('all');
   const [isOpenStreakFlyout, setIsOpenStreakFlyout] = useState(false);
 
   // Toasts
@@ -144,13 +175,16 @@ export default function App() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  const loadCatalog = useCallback(async () => {
+  const loadCatalog = useCallback(async (options?: { silent?: boolean }) => {
     if (!authReady) return;
-    setCatalogLoading(true);
-    setCatalogExams([]);
-    setCatalogLessons([]);
-    setCatalogTips([]);
-    setExams([]);
+    const silent = options?.silent === true;
+    if (!silent) {
+      setCatalogLoading(true);
+      setCatalogExams([]);
+      setCatalogLessons([]);
+      setCatalogTips([]);
+      setExams([]);
+    }
     try {
       const [examItems, lessonItems, tipItems] = await Promise.all([
         listExams({ skill: 'all' }),
@@ -158,33 +192,69 @@ export default function App() {
         listTipps({ skill: 'all' }),
       ]);
       const guestBookmarks = readGuestBookmarks();
+      const mergeGuestProgress = <T extends { id: string; stats: { blockCount: number }; user: CatalogExam['user'] }>(
+        items: T[],
+        kind: 'lesson' | 'tip'
+      ): T[] => items.map((item) => {
+        if (item.user) return item;
+        const saved = guestBookmarks.includes(item.id);
+        try {
+          const key = kind === 'tip' ? `tiengduc.tipProgress.${item.id}` : `tiengduc.lessonProgress.${item.id}`;
+          const raw = localStorage.getItem(key);
+          if (!raw) {
+            return saved ? { ...item, user: { status: 'not-started', saved, progress: { done: 0, total: item.stats.blockCount, percentage: 0 } } } : item;
+          }
+          const p = JSON.parse(raw) as { lastBlockIndex?: number; doneBlockIds?: string[]; questionCorrect?: number; questionTotal?: number };
+          const doneIds = Array.isArray(p.doneBlockIds) ? p.doneBlockIds : [];
+          const total = item.stats.blockCount ?? 0;
+          const complete = total > 0 && doneIds.length >= total;
+          const started = doneIds.length > 0 || (typeof p.lastBlockIndex === 'number' && p.lastBlockIndex >= 0);
+          const status: 'completed' | 'in-progress' | 'not-started' = complete ? 'completed' : started ? 'in-progress' : 'not-started';
+          const qTotal = typeof p.questionTotal === 'number' && p.questionTotal > 0 ? p.questionTotal : 0;
+          const qCorrect = typeof p.questionCorrect === 'number' ? Math.max(0, Math.min(p.questionCorrect, qTotal)) : 0;
+          const progress = qTotal > 0
+            ? { done: qCorrect, total: qTotal, percentage: Math.round((qCorrect / qTotal) * 100) }
+            : { done: Math.min(doneIds.length, total), total, percentage: total > 0 ? Math.round((Math.min(doneIds.length, total) / total) * 100) : 0 };
+          return {
+            ...item,
+            user: {
+              status,
+              saved,
+              progress,
+              lastBlockIndex: typeof p.lastBlockIndex === 'number' ? p.lastBlockIndex : 0,
+              doneBlockIds: doneIds,
+            },
+          };
+        } catch {
+          return saved ? { ...item, user: { status: 'not-started', saved } } : item;
+        }
+      });
+
       const examsWithGuestBookmarks = examItems.map((exam) => ({
         ...exam,
         user: exam.user ?? (guestBookmarks.includes(exam.id)
           ? { status: 'not-started' as const, saved: true }
           : null),
       }));
-      const lessonsWithGuestBookmarks = lessonItems.map((lesson) => ({
-        ...lesson,
-        user: lesson.user ?? (guestBookmarks.includes(lesson.id)
-          ? { status: 'not-started' as const, saved: true }
-          : null),
-      }));
-      const tipsWithGuestBookmarks = tipItems.map((tip) => ({
-        ...tip,
-        user: tip.user ?? (guestBookmarks.includes(tip.id)
-          ? { status: 'not-started' as const, saved: true }
-          : null),
-      }));
+      const lessonsWithGuestBookmarks = mergeGuestProgress(
+        lessonItems.map((lesson) => ({ ...lesson })),
+        'lesson'
+      );
+      const tipsWithGuestBookmarks = mergeGuestProgress(
+        tipItems.map((tip) => ({ ...tip })),
+        'tip'
+      );
       setCatalogExams(examsWithGuestBookmarks);
       setCatalogLessons(lessonsWithGuestBookmarks);
       setCatalogTips(tipsWithGuestBookmarks);
       setExams(examsWithGuestBookmarks.map(toExamViewModel));
       setCatalogError(null);
     } catch (error) {
-      setCatalogError(error instanceof Error ? error.message : 'Không tải được thư viện nội dung.');
+      if (!silent) {
+        setCatalogError(error instanceof Error ? error.message : 'Không tải được thư viện nội dung.');
+      }
     } finally {
-      setCatalogLoading(false);
+      if (!silent) setCatalogLoading(false);
     }
   }, [authReady, authUser?.uid]);
 
@@ -194,59 +264,70 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    setVocabList(readGuestVocab());
     setHistoryList([]);
     setStreakCount(0);
     setDailyGoalCount(null);
     setRemainingToday(null);
     setHasAccountData(false);
-    if (!authReady || !authUser) {
-      return () => { active = false; };
-    }
+    if (!authReady) return () => { active = false; };
 
     const loadAccountData = async () => {
       try {
-        if (!await getApiToken()) return;
+        // In dev mode the backend uses the fixed dev-user even without a real token.
         await initializeMyProfile();
-        const [notebook, stats, attempts] = await Promise.all([
+        // Load each account resource independently so one failing endpoint
+        // (e.g. attempts) doesn't hide saved vocabulary.
+        const [notebookResult, statsResult, attemptsResult] = await Promise.allSettled([
           listVocabularyNotebook(),
           getStats(),
           listAttempts(),
         ]);
         if (!active) return;
-        setVocabList(notebook.items.map(({ entry }) => ({
-          id: entry.id,
-          entryId: entry.id,
-          word: `${entry.article ? `${entry.article} ` : ''}${entry.lemma}`,
-          article: entry.article === 'der' || entry.article === 'die' || entry.article === 'das' ? entry.article : '',
-          plural: entry.plural ?? '',
-          meaningVi: entry.meaning.vi,
-          exampleDe: entry.examples[0]?.de ?? '',
-          exampleVi: entry.examples[0]?.vi ?? '',
-          level: entry.level.toUpperCase() as VocabItem['level'],
-          topic: entry.topics[0] ?? 'Chung',
-          bookmarked: true,
-        })));
-        setStreakCount(stats.streak.current);
-        setDailyGoalCount(stats.dailyGoal.count);
-        setRemainingToday(stats.remainingToday);
-        setHistoryList(attempts.map((attempt) => ({
-          id: attempt.id,
-          examId: attempt.examId,
-          examTitle: attempt.titleSnapshot,
-          levelBadge: attempt.level.toUpperCase(),
-          date: new Date(attempt.submittedAt).toLocaleDateString('vi-VN'),
-          score: attempt.score.raw,
-          totalQuestions: attempt.score.max,
-          percentage: attempt.score.percentage,
-          timeSpentSeconds: attempt.timeSpentSeconds,
-          passed: attempt.passed ?? false,
-          mode: attempt.mode,
-        })));
+        if (notebookResult.status === 'fulfilled') {
+          setVocabList(notebookResult.value.items.map(({ entry }) => ({
+            id: entry.id,
+            entryId: entry.id,
+            word: `${entry.article ? `${entry.article} ` : ''}${entry.lemma}`,
+            article: entry.article === 'der' || entry.article === 'die' || entry.article === 'das' ? entry.article : '',
+            plural: entry.plural ?? '',
+            meaningVi: entry.meaning.vi,
+            exampleDe: entry.examples[0]?.de ?? '',
+            exampleVi: entry.examples[0]?.vi ?? '',
+            level: entry.level.toUpperCase() as VocabItem['level'],
+            topic: entry.topics[0] ?? 'Chung',
+            bookmarked: true,
+          })));
+        } else {
+          console.error('Unable to load vocabulary notebook', notebookResult.reason);
+        }
+        if (statsResult.status === 'fulfilled') {
+          setStreakCount(statsResult.value.streak.current);
+          setDailyGoalCount(statsResult.value.dailyGoal.count);
+          setRemainingToday(statsResult.value.remainingToday);
+        }
+        if (attemptsResult.status === 'fulfilled') {
+          setHistoryList(attemptsResult.value.map((attempt) => ({
+            id: attempt.id,
+            examId: attempt.examId,
+            examTitle: attempt.titleSnapshot,
+            levelBadge: attempt.level.toUpperCase(),
+            date: new Date(attempt.submittedAt).toLocaleDateString('vi-VN'),
+            score: attempt.score.raw,
+            totalQuestions: attempt.score.max,
+            percentage: attempt.score.percentage,
+            timeSpentSeconds: attempt.timeSpentSeconds,
+            passed: attempt.passed ?? false,
+            mode: attempt.mode,
+          })));
+        }
         setHasAccountData(true);
       } catch (error) {
         console.error('Unable to load account content state', error);
-        if (active) showToast('Không tải được dữ liệu tài khoản', error instanceof Error ? error.message : undefined);
+        // Keep the current list on transient load errors so saved words don't appear to disappear.
+        if (active) {
+          setVocabList((prev) => (prev.length > 0 ? prev : readGuestVocab()));
+          showToast('Không tải được dữ liệu tài khoản', error instanceof Error ? error.message : undefined);
+        }
       }
     };
     void loadAccountData();
@@ -352,7 +433,31 @@ export default function App() {
         mode,
       });
     } catch (error) {
+      const status = (error as { status?: number })?.status;
+      if (status === 409) {
+        setPendingModeConflict({ exam, mode });
+        return;
+      }
       showToast('Không thể bắt đầu bài thi', error instanceof Error ? error.message : undefined);
+    }
+  };
+
+  const confirmModeConflictRestart = async () => {
+    if (!pendingModeConflict) return;
+    const { exam, mode } = pendingModeConflict;
+    setPendingModeConflict(null);
+    try {
+      const result = await startExam(exam.id, mode, { forceNew: true });
+      setRunningExam({
+        exam: result.exam,
+        content: result.content,
+        draft: result.draft,
+        glossary: result.glossary,
+        mode,
+      });
+      void loadCatalog({ silent: true });
+    } catch (retryError) {
+      showToast('Không thể bắt đầu bài thi', retryError instanceof Error ? retryError.message : undefined);
     }
   };
 
@@ -402,9 +507,89 @@ export default function App() {
           draft={runningExam.draft}
           glossary={runningExam.glossary}
           mode={runningExam.mode}
+          onlyItemIds={runningExam.onlyItemIds}
+          disablePersistence={runningExam.disablePersistence}
           onExit={() => setRunningExam(null)}
+          onSubmit={runningExam.localRetry ? async (data) => {
+            // Local retry: grade selected wrong/unanswered subset via server check endpoint (no full-attempt persistence).
+            const items = runningExam.content.parts.flatMap((p) => p.items).filter((it) => (runningExam.onlyItemIds ?? []).includes(it.id));
+            let raw = 0;
+            let max = 0;
+            const results: Record<string, { correct: boolean | null; points: number; correctAnswer?: string }> = {};
+            const review: Record<string, { correct?: boolean | null; points?: number; correctAnswer?: string; explanation?: { vi?: string } }> = {};
+            for (const item of items) {
+              max += item.points;
+              const chosen = data.answers[item.id] ?? '';
+              if (item.type === 'writing' || item.type === 'speaking') {
+                results[item.id] = { correct: null, points: 0 };
+                review[item.id] = { correct: null, points: 0 };
+                continue;
+              }
+              if (!chosen.trim()) {
+                const prevCorrect = runningExam.retryResults?.[item.id]?.correctAnswer ?? runningExam.retryReview?.[item.id]?.correctAnswer;
+                results[item.id] = { correct: false, points: 0, ...(prevCorrect ? { correctAnswer: prevCorrect } : {}) };
+                review[item.id] = { correct: false, points: 0, ...(prevCorrect ? { correctAnswer: prevCorrect } : {}), ...(runningExam.retryReview?.[item.id]?.explanation?.vi ? { explanation: { vi: runningExam.retryReview[item.id].explanation!.vi! } } : {}) };
+                continue;
+              }
+              try {
+                const checked = await checkExamAnswer(runningExam.exam.id, item.id, chosen);
+                const isCorrect = checked.correct === true;
+                const points = isCorrect ? item.points : 0;
+                if (isCorrect) raw += points;
+                results[item.id] = { correct: isCorrect, points, ...(checked.correctAnswer ? { correctAnswer: checked.correctAnswer } : {}) };
+                review[item.id] = {
+                  correct: isCorrect,
+                  points,
+                  ...(checked.correctAnswer ? { correctAnswer: checked.correctAnswer } : {}),
+                  ...(checked.explanation?.vi ? { explanation: { vi: checked.explanation.vi } } : runningExam.retryReview?.[item.id]?.explanation?.vi ? { explanation: { vi: runningExam.retryReview[item.id].explanation!.vi! } } : {}),
+                };
+              } catch {
+                const prevId = runningExam.retryResults?.[item.id]?.correctAnswer;
+                const isCorrect = typeof prevId === 'string' ? chosen === prevId : null;
+                const points = isCorrect ? item.points : 0;
+                if (isCorrect) raw += points;
+                results[item.id] = { correct: isCorrect, points, ...(prevId ? { correctAnswer: prevId } : {}) };
+                review[item.id] = { correct: isCorrect, points, ...(prevId ? { correctAnswer: prevId } : {}), ...(runningExam.retryReview?.[item.id]?.explanation?.vi ? { explanation: { vi: runningExam.retryReview[item.id].explanation!.vi! } } : {}) };
+              }
+            }
+            const percentage = max === 0 ? 0 : Math.round((raw / max) * 100);
+            const now = new Date().toISOString();
+            return {
+              persisted: false,
+              attempt: {
+                examId: runningExam.exam.id,
+                examVersion: 0,
+                skill: runningExam.exam.skill,
+                provider: runningExam.exam.provider,
+                level: runningExam.exam.level,
+                titleSnapshot: runningExam.exam.title,
+                mode: data.mode,
+                status: 'graded',
+                score: { raw, max, percentage },
+                passed: null,
+                partScores: [],
+                results,
+                answers: data.answers,
+                responses: data.responses,
+                timeSpentSeconds: data.timeSpentSeconds,
+                startedAt: now,
+                submittedAt: now,
+                createdAt: now,
+              },
+              review,
+              streak: null,
+              userState: undefined,
+            } as unknown as Awaited<ReturnType<typeof submitExam>>;
+          } : undefined}
           onCompleted={(response) => {
             const attempt = response.attempt;
+            const state = response.userState;
+            const completed = state?.status === 'completed';
+            const progress = state?.progress ?? {
+              done: attempt.score.raw,
+              total: attempt.score.max,
+              percentage: attempt.score.percentage,
+            };
             const historyRecord: ExamAttemptRecord = {
               id: attempt.id ?? `guest-${Date.now()}`,
               examId: runningExam.exam.id,
@@ -422,10 +607,12 @@ export default function App() {
             setExams((previous) => previous.map((exam) => exam.id === runningExam.exam.id
               ? {
                   ...exam,
-                  status: 'completed',
-                  progressPercentage: 100,
+                  status: completed ? 'completed' : 'in-progress',
+                  progressPercentage: progress.percentage,
                   scoreAchieved: attempt.score.raw,
-                  answeredQuestions: attempt.score.max,
+                  answeredQuestions: progress.done,
+                  totalQuestions: progress.total,
+                  lastMode: attempt.mode,
                 }
               : exam));
             setCatalogExams((previous) => previous.map((exam) => exam.id === runningExam.exam.id
@@ -433,17 +620,22 @@ export default function App() {
                   ...exam,
                   user: {
                     ...(exam.user ?? { saved: false, status: 'not-started' }),
-                    status: 'completed',
-                    progress: { done: exam.itemCount, total: exam.itemCount, percentage: 100 },
+                    status: completed ? 'completed' : 'in-progress',
+                    progress,
                     lastScore: attempt.score,
+                    lastMode: attempt.mode,
                   },
                 }
               : exam));
             if (response.streak) setStreakCount(response.streak.current);
-            showToast(
-              `Hoàn thành bài thi: ${attempt.score.raw}/${attempt.score.max} điểm (${attempt.score.percentage}%)`,
-              attempt.passed ? 'Bạn đã đạt mục tiêu.' : 'Hãy xem lại các câu trả lời nhé.'
-            );
+            setExamResult({
+              exam: runningExam.exam,
+              content: runningExam.content,
+              attempt,
+              review: (response.review ?? {}) as Record<string, { correct?: boolean | null; points?: number; correctAnswer?: string; explanation?: { vi?: string; en?: string; de?: string }; evidence?: { stimulusId?: string; quote?: string } }>,
+              mode: attempt.mode,
+            });
+            setExamReviewFilter('all');
             setRunningExam(null);
           }}
           onSaveVocab={handleAddVocab}
@@ -452,6 +644,346 @@ export default function App() {
       </>
     );
   }
+  if (examResult) {
+    const { attempt, content, review } = examResult;
+    const minutes = Math.floor(attempt.timeSpentSeconds / 60);
+    const seconds = attempt.timeSpentSeconds % 60;
+    const formatChoice = (item: ExamItem, value: string | undefined, partOptionPools?: Record<string, { id: string; text: string }[]>) => {
+      if (!value) return '';
+      if (item.type === 'multiple-choice') {
+        const option = item.options.find((o) => o.id === value);
+        return option ? `${option.label}. ${option.text}` : value;
+      }
+      if (item.type === 'true-false') {
+        if (value === 'true') return 'Richtig';
+        if (value === 'false') return 'Falsch';
+        return value;
+      }
+      if (item.type === 'matching') {
+        const pool = partOptionPools?.[item.poolId] ?? [];
+        const option = pool.find((o) => o.id === value);
+        return option ? option.text : value;
+      }
+      return value;
+    };
+
+    const rows = content.parts.flatMap((part) =>
+      part.items.map((item) => {
+        const result = attempt.results[item.id];
+        const reviewItem = review[item.id];
+        const answer = attempt.answers[item.id];
+        const response = attempt.responses?.[item.id];
+        const answered = item.type === 'writing' || item.type === 'speaking'
+          ? typeof response?.text === 'string' && response.text.trim().length > 0
+          : typeof answer === 'string' && answer.trim().length > 0;
+        const status: 'correct' | 'wrong' | 'skipped' | 'pending' =
+          !answered ? 'skipped'
+            : result?.correct === true ? 'correct'
+              : result?.correct === false ? 'wrong'
+                : 'pending';
+        const chosen = item.type === 'writing' || item.type === 'speaking'
+          ? (response?.text ?? '')
+          : formatChoice(item, answer, part.optionPools as Record<string, { id: string; text: string }[]> | undefined);
+        const correctAnswerRaw = reviewItem?.correctAnswer ?? result?.correctAnswer;
+        const correctAnswer = item.type === 'writing' || item.type === 'speaking'
+          ? ''
+          : formatChoice(item, correctAnswerRaw, part.optionPools as Record<string, { id: string; text: string }[]> | undefined);
+        const explanation = reviewItem?.explanation?.vi ?? '';
+        return { part, item, status, chosen, correctAnswer, explanation, points: result?.points ?? 0 };
+      })
+    );
+    const correctCount = rows.filter((r) => r.status === 'correct').length;
+    const wrongCount = rows.filter((r) => r.status === 'wrong').length;
+    const skippedCount = rows.filter((r) => r.status === 'skipped').length;
+    const pendingCount = rows.filter((r) => r.status === 'pending').length;
+    const wrongOrSkippedIds = rows.filter((r) => r.status === 'wrong' || r.status === 'skipped').map((r) => r.item.id);
+    const filteredRows = rows.filter((r) => {
+      if (examReviewFilter === 'all') return true;
+      if (examReviewFilter === 'correct') return r.status === 'correct';
+      if (examReviewFilter === 'wrong') return r.status === 'wrong';
+      return r.status === 'skipped';
+    });
+
+    const statusMeta = {
+      correct: { label: 'Đúng', className: 'border-[color:var(--color-lavender)]/25 bg-[var(--color-iris)]/15 text-[var(--color-lavender)]' },
+      wrong: { label: 'Sai', className: 'border-[color:var(--color-lavender)]/15 bg-[var(--color-indigo-elevated)]/40 text-[var(--color-ash)]' },
+      skipped: { label: 'Bỏ qua', className: 'border-[color:var(--color-lavender)]/15 bg-transparent text-[var(--color-ash)]' },
+      pending: { label: 'Chờ chấm', className: 'border-[color:var(--color-lavender)]/20 bg-[var(--color-indigo-elevated)]/30 text-[var(--color-ash)]' },
+    } as const;
+
+    const jumpToQuestion = (itemId: string) => {
+      const el = document.getElementById(`review-item-${itemId}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const restartExam = async (onlyItemIds?: string[]) => {
+      const exam = exams.find((e) => e.id === examResult.exam.id);
+      const mode = examResult.mode;
+      if (!exam) {
+        showToast('Không thể mở lại bài thi', 'Không tìm thấy bài thi trong danh sách.');
+        return;
+      }
+      try {
+        if (onlyItemIds && onlyItemIds.length > 0) {
+          // Local retry session: only selected questions, blank, no draft/attempt persistence.
+          setExamResult(null);
+          setExamReviewFilter('all');
+          const selected = new Set(onlyItemIds);
+          const filteredContent = {
+            ...examResult.content,
+            parts: examResult.content.parts
+              .map((p) => ({ ...p, items: p.items.filter((it) => selected.has(it.id)) }))
+              .filter((p) => p.items.length > 0),
+          };
+          setRunningExam({
+            exam: examResult.exam,
+            content: filteredContent,
+            draft: { answers: {}, responses: {}, currentItemIndex: 0, secondsRemaining: null },
+            glossary: {},
+            mode: 'practice',
+            disablePersistence: true,
+            localRetry: true,
+            retryReview: examResult.review,
+            retryResults: examResult.attempt.results,
+          });
+          return;
+        }
+
+        const result = await startExam(exam.id, mode, { forceNew: true });
+        setExamResult(null);
+        setExamReviewFilter('all');
+        setRunningExam({
+          exam: result.exam,
+          content: result.content,
+          draft: result.draft,
+          glossary: result.glossary,
+          mode,
+        });
+      } catch (error) {
+        showToast('Không thể bắt đầu lại bài thi', error instanceof Error ? error.message : undefined);
+      }
+    };
+
+    return (
+      <div className="min-h-screen bg-[var(--color-void)] px-4 py-8 text-[var(--color-lilac-white)]">
+        <div className="mx-auto max-w-5xl">
+          <div className="reflect-panel rounded-2xl p-6 sm:p-8">
+            <p className="text-xs font-bold uppercase tracking-wider text-[var(--color-lavender)]">Kết quả bài thi</p>
+            <h1 className="mt-2 font-display text-2xl font-black text-[var(--color-lilac-white)] sm:text-3xl">{examResult.exam.title}</h1>
+            <p className="mt-1 text-sm text-[var(--color-ash)]">
+              {examResult.exam.level.toUpperCase()} · {examResult.exam.provider.toUpperCase()} · {examResult.mode === 'timed' ? 'Có bấm giờ' : 'Luyện tập tự do'}
+            </p>
+
+            <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-xl border border-[color:var(--color-lavender)]/20 bg-[var(--color-indigo-elevated)]/50 p-4">
+                <p className="text-[11px] uppercase tracking-wide text-[var(--color-ash)]">Điểm</p>
+                <p className="mt-1 text-2xl font-black text-[var(--color-lilac-white)]">
+                  {attempt.score.raw}<span className="text-sm font-semibold text-[var(--color-ash)]">/{attempt.score.max}</span>
+                </p>
+              </div>
+              <div className="rounded-xl border border-[color:var(--color-lavender)]/20 bg-[var(--color-indigo-elevated)]/50 p-4">
+                <p className="text-[11px] uppercase tracking-wide text-[var(--color-ash)]">Tỷ lệ đúng</p>
+                <p className="mt-1 text-2xl font-black text-[var(--color-lavender)]">{attempt.score.percentage}%</p>
+              </div>
+              <div className="rounded-xl border border-[color:var(--color-lavender)]/20 bg-[var(--color-indigo-elevated)]/50 p-4">
+                <p className="text-[11px] uppercase tracking-wide text-[var(--color-ash)]">Thời gian</p>
+                <p className="mt-1 text-2xl font-black text-[var(--color-lilac-white)]">{minutes}:{String(seconds).padStart(2, '0')}</p>
+              </div>
+              <div className={`rounded-xl border p-4 ${attempt.passed ? 'border-[color:var(--color-lavender)]/35 bg-[var(--color-iris)]/15' : 'border-[color:var(--color-lavender)]/15 bg-[var(--color-indigo-elevated)]/30'}`}>
+                <p className="text-[11px] uppercase tracking-wide text-[var(--color-ash)]">Trạng thái</p>
+                <p className="mt-1 text-xl font-black text-[var(--color-lilac-white)]">{attempt.passed ? 'Đạt yêu cầu' : 'Chưa đạt'}</p>
+                <p className="mt-1 text-xs text-[var(--color-ash)]">
+                  {attempt.passed ? 'Bạn đã đạt mục tiêu cho bài thi này.' : 'Bạn có thể xem lại và luyện tập thêm.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-2 text-sm">
+              <span className="rounded-full border border-[color:var(--color-lavender)]/25 bg-[var(--color-iris)]/15 px-3 py-1 text-[var(--color-lilac-white)]">Đúng: {correctCount}</span>
+              <span className="rounded-full border border-[color:var(--color-lavender)]/20 bg-[var(--color-indigo-elevated)]/40 px-3 py-1 text-[var(--color-ash)]">Sai: {wrongCount}</span>
+              <span className="rounded-full border border-[color:var(--color-lavender)]/15 px-3 py-1 text-[var(--color-ash)]">Bỏ qua: {skippedCount}</span>
+              {pendingCount > 0 && (
+                <span className="rounded-full border border-[color:var(--color-lavender)]/20 bg-[var(--color-indigo-elevated)]/30 px-3 py-1 text-[var(--color-ash)]">Chờ chấm: {pendingCount}</span>
+              )}
+            </div>
+
+            <div className="mt-8 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+              <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+                <div className="rounded-2xl border border-[color:var(--color-lavender)]/15 bg-[var(--color-indigo-elevated)]/25 p-4">
+                  <h2 className="text-sm font-bold text-[var(--color-lilac-white)]">Điều hướng câu hỏi</h2>
+                  <p className="mt-1 text-xs text-[var(--color-ash)]">Bấm để nhảy đến câu cần xem.</p>
+                  <div className="mt-4 space-y-4">
+                    {content.parts.map((part) => {
+                      const partRows = rows.filter((r) => r.part.id === part.id);
+                      return (
+                        <div key={part.id}>
+                          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-lavender)]">
+                            Teil {part.number}
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {partRows.map(({ item, status }) => {
+                              const isWrong = status === 'wrong';
+                              const isSkipped = status === 'skipped';
+                              const isCorrect = status === 'correct';
+                              const cls = isCorrect
+                                ? 'border-[color:var(--color-lavender)]/35 bg-[var(--color-iris)]/20 text-[var(--color-lilac-white)]'
+                                : isWrong
+                                  ? 'border-[color:var(--color-lavender)]/20 bg-[var(--color-indigo-elevated)]/70 text-[var(--color-ash)]'
+                                  : isSkipped
+                                    ? 'border-dashed border-[color:var(--color-lavender)]/25 bg-transparent text-[var(--color-ash)]'
+                                    : 'border-[color:var(--color-lavender)]/20 bg-[var(--color-midnight)]/60 text-[var(--color-ash)]';
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => jumpToQuestion(item.id)}
+                                  title={statusMeta[status].label}
+                                  className={`h-9 min-w-9 rounded-lg border px-2 text-xs font-bold transition-colors hover:border-[color:var(--color-lavender)]/60 ${cls}`}
+                                >
+                                  {item.number}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-[var(--color-ash)]">
+                    <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-[var(--color-iris)]"></span>Đúng</span>
+                    <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm border border-[color:var(--color-lavender)]/30 bg-[var(--color-indigo-elevated)]"></span>Sai</span>
+                    <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm border border-dashed border-[color:var(--color-lavender)]/40"></span>Bỏ qua</span>
+                  </div>
+                </div>
+              </aside>
+
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-lg font-bold text-[var(--color-lilac-white)]">Xem lại câu hỏi</h2>
+                  <div className="flex flex-wrap gap-2">
+                    {([
+                      ['all', `Tất cả (${rows.length})`],
+                      ['wrong', `Sai (${wrongCount})`],
+                      ['unanswered', `Chưa trả lời (${skippedCount})`],
+                      ['correct', `Đúng (${correctCount})`],
+                    ] as const).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setExamReviewFilter(key)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          examReviewFilter === key
+                            ? 'border-[color:var(--color-lavender)] bg-[var(--color-iris)]/20 text-[var(--color-lilac-white)]'
+                            : 'border-[color:var(--color-lavender)]/20 bg-[var(--color-indigo-elevated)]/30 text-[var(--color-ash)] hover:border-[color:var(--color-lavender)]/45'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {content.parts.map((part) => {
+                  const partRows = filteredRows.filter((r) => r.part.id === part.id);
+                  if (partRows.length === 0) return null;
+                  return (
+                    <section key={part.id} className="rounded-2xl border border-[color:var(--color-lavender)]/15 bg-[var(--color-indigo-elevated)]/25 p-4 sm:p-5">
+                      <div className="mb-4 flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-xs font-bold uppercase tracking-wider text-[var(--color-lavender)]">Teil {part.number}</p>
+                          <h3 className="mt-1 text-base font-semibold text-[var(--color-lilac-white)]">{part.title}</h3>
+                        </div>
+                        <p className="text-xs text-[var(--color-ash)]">
+                          {partRows.filter((r) => r.status === 'correct').length}/{partRows.length} đúng
+                        </p>
+                      </div>
+
+                      <div className="space-y-3">
+                        {partRows.map(({ item, status, chosen, correctAnswer, explanation, points }) => {
+                          const meta = statusMeta[status];
+                          return (
+                            <div key={item.id} id={`review-item-${item.id}`} className="scroll-mt-24 rounded-xl border border-[color:var(--color-lavender)]/15 bg-[var(--color-midnight)]/70 p-4">
+                              <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ash)]">Câu {item.number}</p>
+                                  <p className="mt-1 text-sm font-medium leading-6 text-[var(--color-lilac-white)]">{item.prompt}</p>
+                                </div>
+                                <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${meta.className}`}>
+                                  {meta.label}
+                                </span>
+                              </div>
+
+                              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                                <div className="rounded-lg border border-[color:var(--color-lavender)]/10 bg-[var(--color-indigo-elevated)]/30 p-3">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-ash)]">Bạn chọn</p>
+                                  <p className={`mt-1 text-sm ${chosen ? 'text-[var(--color-lilac-white)]' : 'text-[var(--color-ash)]'}`}>
+                                    {chosen || (status === 'skipped' ? 'Chưa trả lời' : status === 'pending' ? 'Đã gửi (chờ chấm)' : '—')}
+                                  </p>
+                                </div>
+                                <div className="rounded-lg border border-[color:var(--color-lavender)]/10 bg-[var(--color-indigo-elevated)]/30 p-3">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-ash)]">Đáp án đúng</p>
+                                  <p className="mt-1 text-sm text-[var(--color-lilac-white)]">
+                                    {correctAnswer || (status === 'pending' ? 'Cần giáo viên/chấm thủ công' : '—')}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {(explanation || status === 'pending') && (
+                                <div className="mt-3 rounded-lg border border-[color:var(--color-lavender)]/10 bg-[var(--color-void)]/30 p-3">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-lavender)]">Giải thích</p>
+                                  <p className="mt-1 text-sm leading-6 text-[var(--color-ash)]">
+                                    {explanation || 'Câu hỏi này cần được chấm thủ công, nên chưa có đáp án tự động.'}
+                                  </p>
+                                </div>
+                              )}
+
+                              <p className="mt-3 text-[11px] text-[var(--color-ash)]">Điểm: {points}/{item.points}</p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })}
+
+                {filteredRows.length === 0 && (
+                  <div className="rounded-xl border border-[color:var(--color-lavender)]/15 bg-[var(--color-indigo-elevated)]/20 p-4 text-sm text-[var(--color-ash)]">
+                    Không có câu hỏi nào trong bộ lọc này.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-8 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => void restartExam(wrongOrSkippedIds)}
+                disabled={wrongOrSkippedIds.length === 0}
+                className="inline-flex items-center gap-2 rounded-lg border border-[color:var(--color-lavender)]/35 bg-[var(--color-indigo-elevated)] px-4 py-2.5 text-sm font-bold text-[var(--color-lilac-white)] transition-colors hover:bg-[var(--color-iris)]/15 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Làm lại câu sai/chưa làm ({wrongOrSkippedIds.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => void restartExam()}
+                className="inline-flex items-center gap-2 rounded-lg bg-[var(--color-iris)] px-4 py-2.5 text-sm font-bold text-[var(--color-lilac-white)] transition-opacity hover:opacity-90"
+              >
+                Thi lại
+              </button>
+              <button
+                type="button"
+                onClick={() => { setExamResult(null); setExamReviewFilter('all'); }}
+                className="inline-flex items-center gap-2 rounded-lg border border-[color:var(--color-lavender)]/20 px-4 py-2.5 text-sm font-bold text-[var(--color-ash)] transition-colors hover:text-[var(--color-lilac-white)]"
+              >
+                Quay lại danh sách
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (runningLesson) {
     return (
       <>
@@ -460,7 +992,10 @@ export default function App() {
           lesson={runningLesson.lesson as CatalogLesson}
           blocks={runningLesson.blocks}
           glossary={runningLesson.glossary}
-          onClose={() => setRunningLesson(null)}
+          onClose={() => {
+            setRunningLesson(null);
+            void loadCatalog({ silent: true });
+          }}
           onSaveVocab={handleAddVocab}
           onShowToast={showToast}
           contentKind={runningLesson.kind}
@@ -476,7 +1011,7 @@ export default function App() {
 
       {/* BEGIN: LeftSidebar (Collapsible) */}
       <LeftSidebar
-        isCollapsed={isSidebarCollapsed}
+        isCollapsed={isSidebarCompact}
         onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
         activeNav={activeNav}
         onSelectNav={(nav) => setActiveNav(nav)}
@@ -486,8 +1021,8 @@ export default function App() {
 
       {/* Main Content Wrapper */}
       <div
-        className={`flex-1 flex flex-col transition-all duration-300 ease-in-out ${
-          isSidebarCollapsed ? 'ml-[4.75rem]' : 'ml-[16.5rem]'
+        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out ml-[3.5rem] sm:ml-[4.75rem] ${
+          isSidebarCompact ? 'lg:ml-[4.75rem]' : 'lg:ml-[14.5rem]'
         }`}
       >
         {/* TopBar */}
@@ -540,7 +1075,7 @@ export default function App() {
           {/* TAB: SCHREIBEN / SPRECHEN */}
           {(activeNav === 'schreiben' || activeNav === 'sprechen') && (
             <LessonsCatalogView
-              skill={activeNav}
+              title={activeNav === 'schreiben' ? 'Schreiben – Lektionen' : 'Sprechen – Lektionen'}
               loading={catalogLoading}
               error={catalogError}
               lessons={catalogLessons.filter(
@@ -556,13 +1091,17 @@ export default function App() {
             <VocabView
               vocabList={vocabList}
               onToggleVocabBookmark={handleToggleVocabBookmark}
+              lessons={catalogLessons.filter((lesson) => lesson.track === 'vocabulary')}
+              lessonsLoading={catalogLoading}
+              lessonsError={catalogError}
+              onOpenLesson={(lesson) => void handleOpenLesson(lesson.id)}
+              onToggleLessonBookmark={(lessonId) => void handleToggleLessonBookmark(lessonId)}
             />
           )}
 
           {/* TAB: GRAMMATIK (Grammar) */}
           {activeNav === 'grammatik' && (
             <LessonsCatalogView
-              skill="lesen"
               title="Ngữ pháp tiếng Đức"
               loading={catalogLoading}
               error={catalogError}
@@ -635,6 +1174,51 @@ export default function App() {
         onClose={() => setSelectedExamForModal(null)}
         onStartExam={handleStartExam}
       />
+
+      {pendingModeConflict && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-void)]/70 p-4 backdrop-blur-sm"
+          role="presentation"
+          onClick={() => setPendingModeConflict(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mode-conflict-title"
+            className="reflect-panel w-full max-w-md rounded-2xl p-6 text-[var(--color-lilac-white)] shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="mode-conflict-title" className="text-2xl font-bold leading-tight text-[var(--color-lilac-white)]">
+              Đổi chế độ làm bài?
+            </h2>
+            <p className="mt-3 text-[15px] leading-7 text-[var(--color-ash)]">
+              Bài thi <span className="font-semibold text-[var(--color-lilac-white)]">{pendingModeConflict.exam.title}</span> đang có tiến trình ở chế độ khác.
+              Bắt đầu lại với chế độ{' '}
+              <span className="font-semibold text-[var(--color-lilac-white)]">
+                {pendingModeConflict.mode === 'timed' ? 'Có bấm giờ' : 'Luyện tập tự do'}
+              </span>{' '}
+              sẽ xóa tiến trình cũ.
+            </p>
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setPendingModeConflict(null)}
+                className="rounded-xl border border-[color:var(--color-lavender)]/30 bg-[var(--color-indigo-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--color-lilac-white)] transition-colors hover:bg-[var(--color-indigo-elevated)]/80"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmModeConflictRestart()}
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--color-iris)] px-4 py-2.5 text-sm font-semibold text-[var(--color-lilac-white)] shadow-[0_0_16px_color-mix(in_srgb,var(--color-iris)_35%,transparent)] transition-opacity hover:opacity-90"
+              >
+                Bắt đầu lại
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Floating Mascot Helper (Hamster) & Streak Flyout */}
       <MascotAndStreak

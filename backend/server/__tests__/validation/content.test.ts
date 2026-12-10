@@ -7,19 +7,14 @@ const examBundle = () => ({
     id: 'goethe-b1-lesen-test-1',
     kind: 'exam',
     level: 'b1',
-    title: 'Lesen test',
-    description: { vi: 'Practice' },
-    topics: ['leben'],
+    title: 'Lesen test',    topics: ['leben'],
     availableModes: ['timed', 'practice'],
     defaultMode: 'timed',
     isProOnly: false,
     isPublished: true,
     version: 1,
     skill: 'lesen',
-    provider: 'goethe',
-    examNumber: 1,
-    format: 'full-simulation',
-    timing: { kind: 'countdown', durationMinutes: 60, allowPause: false, navigation: 'free' },
+    provider: 'goethe',    timing: { durationMinutes: 60, allowPause: false, navigation: 'free' },
     grading: { method: 'auto', passingPercentage: 60, targetScore: 1 },
   },
   content: {
@@ -92,16 +87,15 @@ test('requires lessons to be practice-only and validates lesson references', () 
       id: 'lesen-b1-strategie',
       kind: 'lesson',
       level: 'b1',
-      title: 'Lesestrategien',
-      description: { vi: 'Chiến lược đọc' },
-      topics: ['strategie'],
+      title: 'Lesestrategien',      topics: ['strategie'],
       availableModes: ['practice'],
       defaultMode: 'practice',
       isProOnly: false,
       isPublished: true,
       version: 1,
       theme: 'IT',
-      track: 'strategy',
+      track: 'practice',
+      skill: 'lesen',
       order: 1,
       estimatedMinutes: 5,
     },
@@ -115,6 +109,11 @@ test('requires lessons to be practice-only and validates lesson references', () 
   const validatedLesson = validateLessonBundle(lesson);
   assert.equal(validatedLesson.catalog.stats.blockCount, 1);
   assert.equal(validatedLesson.catalog.theme, 'IT');
+  assert.equal(validatedLesson.catalog.skill, 'lesen');
+  assert.throws(
+    () => validateLessonBundle({ ...lesson, catalog: { ...lesson.catalog, skill: undefined } }),
+    /practice lessons require a skill/
+  );
   lesson.catalog.availableModes = ['timed'];
   assert.throws(() => validateLessonBundle(lesson), /practice mode/);
 });

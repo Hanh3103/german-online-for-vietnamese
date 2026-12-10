@@ -64,7 +64,7 @@ export const HearingModeSelection: React.FC<HearingModeSelectionProps> = ({
       <h2 className="mt-2.5 text-base sm:text-lg font-bold text-[#f4f0ff] font-display">
         {lesson.title}
       </h2>
-      <p className="mt-1 text-xs leading-relaxed text-[#a8a6b7]">{lesson.description}</p>
+
     </div>
 
     <div className="mt-4 grid grid-cols-2 gap-3">

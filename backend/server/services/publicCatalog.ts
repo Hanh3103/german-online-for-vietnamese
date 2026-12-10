@@ -7,8 +7,6 @@ export function toExamFrontendView(exam: ExamDoc): ExamFrontendView & Record<str
     kind: 'exam',
     level: exam.level,
     title: exam.title,
-    description: exam.description,
-    ...(exam.cardNote ? { cardNote: exam.cardNote } : {}),
     skill: exam.skill,
     provider: exam.provider,
     durationMinutes: exam.timing.durationMinutes,

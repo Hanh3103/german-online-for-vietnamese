@@ -55,15 +55,9 @@ function modes(value: unknown, kind: ContentKind): ContentMode[] {
 
 function validateCatalogBase(input: Record<string, unknown>, kind: ContentKind): CatalogBase {
   if (input.kind !== kind) throw new ContentValidationError(`kind must be ${kind}`);
-  if (isRecord(input.cover) && 'theme' in input.cover) {
-    throw new ContentValidationError('theme must be a top-level lesson field');
-  }
   const level = requiredString(input.level, 'level');
   if (!['a1', 'a2', 'b1', 'b2', 'c1'].includes(level)) {
     throw new ContentValidationError('level is unsupported');
-  }
-  if (!isRecord(input.description) || typeof input.description.vi !== 'string') {
-    throw new ContentValidationError('description.vi must be a string');
   }
   const availableModes = modes(input.availableModes, kind);
   if (!availableModes.includes(input.defaultMode as ContentMode)) {
@@ -78,9 +72,6 @@ function validateCatalogBase(input: Record<string, unknown>, kind: ContentKind):
     kind,
     level: level as CatalogBase['level'],
     title: requiredString(input.title, 'title'),
-    description: input.description as CatalogBase['description'],
-    ...(isRecord(input.cardNote) ? { cardNote: input.cardNote as CatalogBase['cardNote'] } : {}),
-    ...(isRecord(input.cover) ? { cover: input.cover as CatalogBase['cover'] } : {}),
     availableModes,
     defaultMode: input.defaultMode as ContentMode,
     isProOnly: input.isProOnly,
@@ -193,20 +184,12 @@ export function validateExamBundle(input: unknown): {
     throw new ContentValidationError('passingPercentage must be between 1 and 100');
   }
   const durationMinutes = integer(timing.durationMinutes, 'timing.durationMinutes', 1);
-  const format = requiredString(catalogInput.format, 'format');
-  if (!['full-simulation', 'section-practice', 'mini-test'].includes(format)) {
-    throw new ContentValidationError('format is unsupported');
-  }
   const exam = {
     ...base,
     kind: 'exam' as const,
     skill: skill as ExamDoc['skill'],
     provider: provider as ExamDoc['provider'],
-    examNumber: integer(catalogInput.examNumber, 'examNumber', 1),
-    ...(typeof catalogInput.setId === 'string' ? { setId: catalogInput.setId } : {}),
-    format: format as ExamDoc['format'],
     timing: {
-      kind: requiredString(timing.kind, 'timing.kind') as ExamDoc['timing']['kind'],
       durationMinutes,
       allowPause: timing.allowPause === true,
       navigation: timing.navigation === 'sequential' ? 'sequential' as const : 'free' as const,
@@ -244,12 +227,21 @@ export function validateLessonBundle(input: unknown): {
     throw new ContentValidationError('lesson keys id/version must match the catalog');
   }
   const track = requiredString(catalogInput.track, 'track');
-  if (!['practice', 'vocabulary', 'grammar', 'culture'].includes(track)) {
+  if (!['practice', 'vocabulary', 'grammar'].includes(track)) {
     throw new ContentValidationError('track is unsupported');
   }
-  const theme = catalogInput.theme === undefined
+  const skill = catalogInput.skill === undefined
     ? undefined
-    : requiredString(catalogInput.theme, 'theme');
+    : requiredString(catalogInput.skill, 'skill');
+  if (skill && !['lesen', 'hoeren', 'schreiben', 'sprechen'].includes(skill)) {
+    throw new ContentValidationError('skill is unsupported');
+  }
+  // Practice lessons are grouped under the skill tabs, so a practice lesson
+  // without a skill would never appear in the learner catalog.
+  if (track === 'practice' && !skill) {
+    throw new ContentValidationError('practice lessons require a skill');
+  }
+  const theme = requiredString(catalogInput.theme, 'theme');
   const blocks = content.blocks;
   const blockIds = new Set<string>();
   let exercises = 0;
@@ -260,8 +252,8 @@ export function validateLessonBundle(input: unknown): {
     }
     blockIds.add(block.id);
     if (block.type === 'exercise') {
-      exercises++;
       if (!Array.isArray(block.items)) throw new ContentValidationError('exercise blocks require items');
+      exercises += block.items.length;
       for (const item of block.items) {
         if (!isItem(item) || itemIds.has(item.id)) {
           throw new ContentValidationError('lesson exercise items must have unique valid ids');
@@ -277,11 +269,9 @@ export function validateLessonBundle(input: unknown): {
     catalog: {
       ...base,
       kind: 'lesson',
-      ...(theme ? { theme } : {}),
-      ...(catalogInput.skill ? { skill: catalogInput.skill as LessonDoc['skill'] } : {}),
+      theme,
+      ...(skill ? { skill: skill as LessonDoc['skill'] } : {}),
       track: track as LessonDoc['track'],
-      order: integer(catalogInput.order, 'order'),
-      ...(typeof catalogInput.unitId === 'string' ? { unitId: catalogInput.unitId } : {}),
       estimatedMinutes: integer(catalogInput.estimatedMinutes, 'estimatedMinutes', 1),
       stats: {
         blockCount: blocks.length,
@@ -302,22 +292,26 @@ export function validateTipBundle(input: unknown): {
   content: TipContentDoc;
   keys: AnswerKeysDoc;
 } {
-  if (!isRecord(input) || !isRecord(input.catalog) || !isRecord(input.content) || !isRecord(input.keys)) {
-    throw new ContentValidationError('Body must contain catalog, content, and keys objects');
+  if (!isRecord(input) || !isRecord(input.catalog) || !isRecord(input.content)) {
+    throw new ContentValidationError('Body must contain catalog and content objects');
   }
   const base = validateCatalogBase(input.catalog, 'tip');
   const catalogInput = input.catalog;
   const content = input.content as unknown as TipContentDoc;
-  const keys = input.keys as unknown as AnswerKeysDoc;
+  const rawKeys = isRecord(input.keys) ? input.keys : {};
+  const keys = {
+    contentId: typeof rawKeys.contentId === 'string' ? rawKeys.contentId : base.id,
+    version: typeof rawKeys.version === 'number' ? rawKeys.version : base.version,
+    keys: isRecord(rawKeys.keys) ? rawKeys.keys : {},
+    ...(isRecord(rawKeys.transcripts) ? { transcripts: rawKeys.transcripts } : {}),
+    ...(isRecord(rawKeys.rubrics) ? { rubrics: rawKeys.rubrics } : {}),
+  } as unknown as AnswerKeysDoc;
   if (content.tipId !== base.id || content.version !== base.version || !Array.isArray(content.blocks)) {
     throw new ContentValidationError('tip content id/version must match the catalog');
   }
   if (keys.contentId !== base.id || keys.version !== base.version || !isRecord(keys.keys)) {
     throw new ContentValidationError('tip keys id/version must match the catalog');
   }
-  const theme = catalogInput.theme === undefined
-    ? undefined
-    : requiredString(catalogInput.theme, 'theme');
   const blocks = content.blocks;
   const blockIds = new Set<string>();
   let exercises = 0;
@@ -328,8 +322,8 @@ export function validateTipBundle(input: unknown): {
     }
     blockIds.add(block.id);
     if (block.type === 'exercise') {
-      exercises++;
       if (!Array.isArray(block.items)) throw new ContentValidationError('exercise blocks require items');
+      exercises += block.items.length;
       for (const item of block.items) {
         if (!isItem(item) || itemIds.has(item.id)) {
           throw new ContentValidationError('tip exercise items must have unique valid ids');
@@ -345,9 +339,7 @@ export function validateTipBundle(input: unknown): {
     catalog: {
       ...base,
       kind: 'tip',
-      ...(theme ? { theme } : {}),
       ...(catalogInput.skill ? { skill: catalogInput.skill as TipDoc['skill'] } : {}),
-      order: integer(catalogInput.order, 'order'),
       estimatedMinutes: integer(catalogInput.estimatedMinutes, 'estimatedMinutes', 1),
       stats: {
         blockCount: blocks.length,

@@ -33,16 +33,18 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   return (
     <aside
       className={`fixed top-0 bottom-0 left-0 z-40 bg-[#060317] border-r border-[#9382ff]/15 flex flex-col justify-between transition-all duration-300 ease-in-out select-none ${
-        isCollapsed ? 'w-[4.75rem]' : 'w-[16.5rem]'
+        isCollapsed
+          ? 'w-[3.5rem] sm:w-[4.75rem]'
+          : 'w-[3.5rem] sm:w-[4.75rem] lg:w-[14.5rem]'
       }`}
       style={{ boxShadow: 'inset 0 0 24px rgba(255, 255, 255, 0.02)' }}
     >
       {/* Top brand header */}
-      <div className="p-3 border-b border-[#9382ff]/10 flex items-center justify-between">
+      <div className="p-2 sm:p-3 border-b border-[#9382ff]/10 flex items-center justify-between">
         {!isCollapsed && (
           <button
             onClick={() => onSelectNav('lesen')}
-            className="flex items-center gap-2 pl-1 select-none text-left cursor-pointer group"
+            className="hidden lg:flex items-center gap-2 pl-1 select-none text-left cursor-pointer group"
           >
             <span className="text-sm font-extrabold tracking-tight text-[#f4f0ff] font-display">
               tiengduc<span className="text-[#9382ff]">.online</span>
@@ -51,9 +53,18 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         )}
 
         <button
+          onClick={() => onSelectNav('lesen')}
+          aria-label="tiengduc.online"
+          className="lg:hidden w-8 h-8 mx-auto rounded-lg bg-gradient-to-tr from-[#5046e4] to-[#9382ff] text-white font-extrabold text-xs flex items-center justify-center shadow-sm ring-1 ring-[#9382ff]/40"
+          type="button"
+        >
+          t
+        </button>
+
+        <button
           onClick={onToggleCollapse}
           aria-label={isCollapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center text-[#918ea0] hover:text-[#f4f0ff] bg-[#10093a]/70 hover:bg-[#170e4d] border border-[#9382ff]/20 transition-all duration-200 cursor-pointer ${
+          className={`hidden lg:flex w-8 h-8 rounded-lg items-center justify-center text-[#918ea0] hover:text-[#f4f0ff] bg-[#10093a]/70 hover:bg-[#170e4d] border border-[#9382ff]/20 transition-all duration-200 cursor-pointer ${
             isCollapsed ? 'mx-auto' : 'ml-auto'
           }`}
           type="button"
@@ -68,7 +79,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       </div>
 
       {/* Navigation items area */}
-      <div className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5 no-scrollbar">
+      <div className="flex-1 overflow-y-auto px-1.5 py-3 space-y-4 sm:px-2.5 sm:py-4 sm:space-y-5 no-scrollbar">
         {/* KỸ NĂNG THI */}
         <div>
           {!isCollapsed && (
@@ -114,7 +125,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </div>
               )}
               {isCollapsed && (
-                <span className="pointer-events-none fixed left-[84px] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
+                <span className="pointer-events-none fixed left-[4rem] sm:left-[5.25rem] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
                   Luyện đọc (Lesen)
                 </span>
               )}
@@ -145,7 +156,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </div>
               )}
               {isCollapsed && (
-                <span className="pointer-events-none fixed left-[84px] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
+                <span className="pointer-events-none fixed left-[4rem] sm:left-[5.25rem] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
                   Luyện nghe (Hören)
                 </span>
               )}
@@ -176,7 +187,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </div>
               )}
               {isCollapsed && (
-                <span className="pointer-events-none fixed left-[84px] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
+                <span className="pointer-events-none fixed left-[4rem] sm:left-[5.25rem] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
                   Luyện viết (Schreiben)
                 </span>
               )}
@@ -207,7 +218,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </div>
               )}
               {isCollapsed && (
-                <span className="pointer-events-none fixed left-[84px] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
+                <span className="pointer-events-none fixed left-[4rem] sm:left-[5.25rem] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
                   Luyện nói (Sprechen)
                 </span>
               )}
@@ -248,7 +259,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </div>
               )}
               {isCollapsed && (
-                <span className="pointer-events-none fixed left-[84px] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
+                <span className="pointer-events-none fixed left-[4rem] sm:left-[5.25rem] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
                   Ngữ pháp (Grammatik)
                 </span>
               )}
@@ -284,7 +295,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </div>
               )}
               {isCollapsed && (
-                <span className="pointer-events-none fixed left-[84px] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
+                <span className="pointer-events-none fixed left-[4rem] sm:left-[5.25rem] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
                   Sổ từ vựng ({vocabCount} từ)
                 </span>
               )}
@@ -315,7 +326,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </div>
               )}
               {isCollapsed && (
-                <span className="pointer-events-none fixed left-[84px] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
+                <span className="pointer-events-none fixed left-[4rem] sm:left-[5.25rem] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
                   Mẹo làm bài thi
                 </span>
               )}
@@ -353,7 +364,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </div>
               )}
               {isCollapsed && (
-                <span className="pointer-events-none fixed left-[84px] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
+                <span className="pointer-events-none fixed left-[4rem] sm:left-[5.25rem] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
                   Bộ đề đã lưu ({savedCount} đề)
                 </span>
               )}
@@ -394,7 +405,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </div>
               )}
               {isCollapsed && (
-                <span className="pointer-events-none fixed left-[84px] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
+                <span className="pointer-events-none fixed left-[4rem] sm:left-[5.25rem] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
                   Lịch sử làm bài
                 </span>
               )}
@@ -425,7 +436,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </div>
               )}
               {isCollapsed && (
-                <span className="pointer-events-none fixed left-[84px] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
+                <span className="pointer-events-none fixed left-[4rem] sm:left-[5.25rem] z-50 bg-[#10093a] text-[#f4f0ff] text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-[#9382ff]/30 shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-200 whitespace-nowrap">
                   Hồ sơ cá nhân
                 </span>
               )}

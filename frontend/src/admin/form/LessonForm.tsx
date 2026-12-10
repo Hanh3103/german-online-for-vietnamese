@@ -1,4 +1,4 @@
-import type { ExamItem, LessonBlock, LessonDoc, Stimulus } from '@tiengduc/api-contracts';
+import type { ExamItem, LessonBlock, LessonDoc, Stimulus, TipDoc } from '@tiengduc/api-contracts';
 import {
   AddButton,
   Card,
@@ -17,7 +17,7 @@ import { ItemEditor } from './ItemEditor';
 import { KeysEditor, type KeyTarget } from './KeysEditor';
 import { StimulusEditor } from './StimulusEditor';
 import { RubricsEditor, TranscriptsEditor } from './AuxEditors';
-import type { LessonFormState } from './state';
+import type { LessonFormState, TipFormState } from './state';
 
 function newBlock(type: LessonBlock['type'], id: string): LessonBlock {
   switch (type) {
@@ -57,13 +57,20 @@ function newStimulus(type: Stimulus['type'], id: string): Stimulus {
 export function LessonForm({
   form,
   onChange,
+  mode = 'lesson',
 }: {
-  form: LessonFormState;
-  onChange: (form: LessonFormState) => void;
+  form: LessonFormState | TipFormState;
+  onChange: (form: LessonFormState | TipFormState) => void;
+  mode?: 'lesson' | 'tip';
 }) {
   const catalog = form.catalog;
-  const update = (patch: Partial<LessonFormState>) => onChange({ ...form, ...patch });
-  const setCatalog = (patch: Partial<LessonDoc>) => update({ catalog: { ...catalog, ...patch } });
+  // Practice lessons are listed inside the per-skill tabs (Lesen, Hören, …),
+  // so they cannot be shown to learners without a skill.
+  const skillRequired = mode === 'lesson' && (catalog as LessonDoc).track === 'practice';
+  const update = (patch: Partial<LessonFormState | TipFormState>) =>
+    onChange({ ...form, ...patch } as LessonFormState | TipFormState);
+  const setCatalog = (patch: Partial<LessonDoc | TipDoc>) =>
+    onChange({ ...form, catalog: { ...catalog, ...patch } } as LessonFormState | TipFormState);
 
   const updateBlock = (index: number, block: LessonBlock) => {
     update({ blocks: form.blocks.map((current, i) => (i === index ? block : current)) });
@@ -110,7 +117,10 @@ export function LessonForm({
 
   return (
     <div className="space-y-5">
-      <Card title="Thông tin bài học" description="Các trường catalog của bài học.">
+      <Card
+        title={mode === 'tip' ? 'Thông tin mẹo (Tipp)' : 'Thông tin bài học'}
+        description={mode === 'tip' ? 'Các trường catalog của mẹo thi.' : 'Các trường catalog của bài học.'}
+      >
         <Row cols={3}>
           <Field label="ID (bắt buộc)">
             <TextInput value={catalog.id} onChange={(id) => setCatalog({ id })} />
@@ -131,35 +141,16 @@ export function LessonForm({
           <TextInput value={catalog.title} onChange={(title) => setCatalog({ title })} />
         </Field>
 
-        <LocalizedFields
-          label="Mô tả"
-          value={catalog.description}
-          onChange={(description) => setCatalog({ description })}
-        />
-
-        <LocalizedFields
-          label="Card note (tuỳ chọn)"
-          value={catalog.cardNote ?? { vi: '' }}
-          onChange={(cardNote) => setCatalog({ cardNote })}
-          rows={2}
-        />
-
-        <Row cols={3}>
-          <Field label="Ảnh cover (URL, tuỳ chọn)">
-            <TextInput
-              value={catalog.cover?.imageUrl ?? ''}
-              onChange={(imageUrl) =>
-                setCatalog({ cover: imageUrl.trim() ? { imageUrl } : undefined })
-              }
-            />
-          </Field>
-          <Field label="Theme (tuỳ chọn)">
-            <TextInput
-              value={catalog.theme ?? ''}
-              onChange={(theme) => setCatalog({ theme: theme.trim() ? theme : undefined })}
-            />
-          </Field>
-          <Field label="Skill (tuỳ chọn)">
+        <Row cols={2}>
+          {mode === 'lesson' && (
+            <Field label="Theme (bắt buộc)">
+              <TextInput
+                value={(catalog as LessonDoc).theme ?? ''}
+                onChange={(theme) => setCatalog({ theme })}
+              />
+            </Field>
+          )}
+          <Field label={skillRequired ? 'Skill (bắt buộc cho Practice)' : 'Skill (tuỳ chọn)'}>
             <Select
               value={catalog.skill ?? ''}
               onChange={(skill) => setCatalog({ skill: skill ? skill : undefined })}
@@ -169,41 +160,42 @@ export function LessonForm({
                 { value: 'schreiben', label: 'Schreiben' },
                 { value: 'sprechen', label: 'Sprechen' },
               ]}
-              allowEmpty
+              allowEmpty={!skillRequired}
             />
           </Field>
+          {mode === 'tip' && (
+            <Field label="Số phút">
+              <NumberInput
+                value={catalog.estimatedMinutes}
+                min={1}
+                onChange={(estimatedMinutes) => setCatalog({ estimatedMinutes })}
+              />
+            </Field>
+          )}
         </Row>
 
-        <Row cols={4}>
-          <Field label="Track">
-            <Select
-              value={catalog.track}
-              onChange={(track) => setCatalog({ track })}
-              options={[
-                { value: 'practice', label: 'Practice' },
-                { value: 'vocabulary', label: 'Vocabulary' },
-                { value: 'grammar', label: 'Grammar' },
-                { value: 'culture', label: 'Culture' },
-              ]}
-            />
-          </Field>
-          <Field label="Order">
-            <NumberInput value={catalog.order} onChange={(order) => setCatalog({ order })} />
-          </Field>
-          <Field label="Unit ID (tuỳ chọn)">
-            <TextInput
-              value={catalog.unitId ?? ''}
-              onChange={(unitId) => setCatalog({ unitId: unitId.trim() ? unitId : undefined })}
-            />
-          </Field>
-          <Field label="Số phút">
-            <NumberInput
-              value={catalog.estimatedMinutes}
-              min={1}
-              onChange={(estimatedMinutes) => setCatalog({ estimatedMinutes })}
-            />
-          </Field>
-        </Row>
+        {mode === 'lesson' && (
+          <Row cols={2}>
+            <Field label="Track">
+              <Select
+                value={(catalog as LessonDoc).track}
+                onChange={(track) => setCatalog({ track })}
+                options={[
+                  { value: 'practice', label: 'Practice' },
+                  { value: 'vocabulary', label: 'Vocabulary' },
+                  { value: 'grammar', label: 'Grammar' },
+                ]}
+              />
+            </Field>
+            <Field label="Số phút">
+              <NumberInput
+                value={catalog.estimatedMinutes}
+                min={1}
+                onChange={(estimatedMinutes) => setCatalog({ estimatedMinutes })}
+              />
+            </Field>
+          </Row>
+        )}
 
         <div className="flex flex-wrap items-center gap-5 rounded-xl border border-[#9382ff]/15 p-3">
           <Checkbox label="Pro only" checked={catalog.isProOnly} onChange={(isProOnly) => setCatalog({ isProOnly })} />
@@ -213,14 +205,16 @@ export function LessonForm({
             onChange={(isPublished) => setCatalog({ isPublished })}
           />
           <span className="text-[10px] text-[#918ea0]">
-            Bài học chỉ dùng practice mode. Xuất bản yêu cầu đáp án cho mọi câu luyện tập.
+            {mode === 'tip'
+              ? 'Mẹo chỉ dùng practice mode. Nội dung text là đủ để xuất bản.'
+              : 'Bài học chỉ dùng practice mode. Xuất bản yêu cầu đáp án cho mọi câu luyện tập.'}
           </span>
         </div>
       </Card>
 
       <Card
         title="Blocks"
-        description="Nội dung bài học: text, tip, vocab, media, exercise."
+        description={mode === 'tip' ? 'Nội dung mẹo: text, tip, vocab, media.' : 'Nội dung bài học: text, tip, vocab, media, exercise.'}
         actions={
           <AddButton
             label="Thêm block"
@@ -252,7 +246,7 @@ export function LessonForm({
                       { value: 'tip', label: 'Tip' },
                       { value: 'vocab', label: 'Vocab' },
                       { value: 'media', label: 'Media' },
-                      { value: 'exercise', label: 'Exercise' },
+                      ...(mode === 'lesson' ? [{ value: 'exercise' as const, label: 'Exercise' }] : []),
                     ]}
                   />
                 </Field>
@@ -419,27 +413,33 @@ export function LessonForm({
         ))}
       </Card>
 
-      <Card title="Đáp án" description="Đáp án cho các câu hỏi trong block exercise.">
-        <KeysEditor
-          targets={targets}
-          keys={form.keys}
-          rubricIds={Object.keys(form.rubrics)}
-          stimulusOptions={stimulusOptions}
-          onChange={(keys) => update({ keys })}
-        />
-      </Card>
+      {mode !== 'tip' && targets.length > 0 && (
+        <Card title="Đáp án" description="Đáp án cho các câu hỏi trong block exercise.">
+          <KeysEditor
+            targets={targets}
+            keys={form.keys}
+            rubricIds={Object.keys(form.rubrics)}
+            stimulusOptions={stimulusOptions}
+            onChange={(keys) => update({ keys })}
+          />
+        </Card>
+      )}
 
-      <Card title="Transcripts" description="Lời thoại cho media / exercise audio.">
-        <TranscriptsEditor
-          stimuli={audioStimuli}
-          transcripts={form.transcripts}
-          onChange={(transcripts) => update({ transcripts })}
-        />
-      </Card>
+      {mode !== 'tip' && audioStimuli.length > 0 && (
+        <Card title="Transcripts" description="Lời thoại cho media / exercise audio.">
+          <TranscriptsEditor
+            stimuli={audioStimuli}
+            transcripts={form.transcripts}
+            onChange={(transcripts) => update({ transcripts })}
+          />
+        </Card>
+      )}
 
-      <Card title="Rubrics" description="Tiêu chí chấm cho câu viết / nói.">
-        <RubricsEditor rubrics={form.rubrics} onChange={(rubrics) => update({ rubrics })} />
-      </Card>
+      {mode !== 'tip' && targets.some((t) => t.type === 'writing' || t.type === 'speaking') && (
+        <Card title="Rubrics" description="Tiêu chí chấm cho câu viết / nói.">
+          <RubricsEditor rubrics={form.rubrics} onChange={(rubrics) => update({ rubrics })} />
+        </Card>
+      )}
     </div>
   );
 }

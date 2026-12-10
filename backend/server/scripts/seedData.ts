@@ -65,7 +65,6 @@ export interface ExamSeedRecord {
   contentType?: ExamContentType;
   badge: 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
   level: ExamLevel;
-  description: string;
   durationMinutes: number;
   questionsCount: number;
   status: 'in-progress' | 'completed' | 'not-started';
@@ -108,7 +107,6 @@ export interface HearingLesson {
   id: string;
   level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
   title: string;
-  description: string;
   duration: string;
   questionsCount: number;
   type: 'VIDEO' | 'AUDIO';
@@ -127,7 +125,6 @@ export const INITIAL_HEARING_LESSONS: HearingLesson[] = [
     id: 'horen-1',
     level: 'A1',
     title: 'How to Introduce Yourself in German',
-    description: 'Cách tự giới thiệu bản thân bằng tiếng Đức thực tế qua ngữ cảnh đời sống thường nhật.',
     duration: '5 phút',
     questionsCount: 5,
     type: 'VIDEO',
@@ -208,7 +205,6 @@ export const INITIAL_HEARING_LESSONS: HearingLesson[] = [
     id: 'horen-2',
     level: 'A2',
     title: 'Café in Berlin – Podcast Hörverstehen',
-    description: 'Hội thoại quen thuộc tại một quán cà phê ở Berlin, tập trung phát âm chuẩn và phản xạ nghe hiểu đời sống.',
     duration: '4 phút',
     questionsCount: 5,
     type: 'AUDIO',
@@ -290,7 +286,6 @@ export const INITIAL_HEARING_LESSONS: HearingLesson[] = [
     id: 'horen-3',
     level: 'B1',
     title: "Kiki's Delivery Service (Deutsche Synchronisation)",
-    description: 'Dịch vụ giao hàng của Kiki (bản lồng tiếng Đức chuẩn với phần chú thích âm chuẩn Berlin).',
     duration: '1 phút',
     questionsCount: 5,
     type: 'VIDEO',
@@ -371,7 +366,6 @@ export const INITIAL_HEARING_LESSONS: HearingLesson[] = [
     id: 'horen-4',
     level: 'B1',
     title: 'Goethe B1 - Durchsagen am Hauptbahnhof & Flughafen',
-    description: 'Bộ 5 thông báo công cộng thực tế chuẩn đề thi Goethe B1 Hörverstehen Teil 1.',
     duration: '6 phút',
     questionsCount: 5,
     type: 'AUDIO',
@@ -450,7 +444,6 @@ export const INITIAL_HEARING_LESSONS: HearingLesson[] = [
     id: 'horen-5',
     level: 'B1',
     title: 'telc B1 - Radiointerview: Gesunder Schlaf & Lebensstil',
-    description: 'Phỏng vấn chuyên gia tâm lý học trên đài phát thanh về tác động của giấc ngủ và ánh sáng xanh.',
     duration: '5 phút',
     questionsCount: 5,
     type: 'AUDIO',
@@ -529,7 +522,6 @@ export const INITIAL_HEARING_LESSONS: HearingLesson[] = [
     id: 'horen-6',
     level: 'B2',
     title: 'Berlin Street Interview - Was bedeutet Heimat?',
-    description: 'Phỏng vấn người dân bản xứ Berlin về định nghĩa "Heimat" (Quê hương) và sự gắn kết văn hóa.',
     duration: '4 phút',
     questionsCount: 5,
     type: 'VIDEO',
@@ -613,7 +605,6 @@ export const INITIAL_HOEREN_EXAMS: ExamSeedRecord[] = [
     skill: 'hoeren',
     badge: 'B1',
     level: 'b1',
-    description: 'Modellsatz chính thức Goethe B1 phần thi Nghe: Teil 1 (5 thông báo ngắn tại ga tàu, siêu thị, sân bay) và Teil 2 (Bài thuyết trình du lịch sinh thái).',
     durationMinutes: 40,
     questionsCount: 8,
     status: 'not-started',
@@ -774,7 +765,6 @@ Die zweite Säule betrifft die Gastronomie. 85 Prozent der teilnehmenden Gastst�
     skill: 'hoeren',
     badge: 'B1',
     level: 'b1',
-    description: 'Đề thi thử telc B1 Hören Teil 1 (Thông báo thời sự Richtig/Falsch) & Teil 2 (Phỏng vấn đài phát thanh), có audio script và đáp án chi tiết.',
     durationMinutes: 35,
     questionsCount: 6,
     status: 'not-started',
@@ -900,7 +890,6 @@ Dr. Franke: Eine Tasse nach dem Aufstehen ist völlig in Ordnung. Aber ab der dr
     skill: 'hoeren',
     badge: 'A2',
     level: 'a2',
-    description: 'Đề thi thử A2 Goethe phần thi Nghe: Teil 1 (Hội thoại đời sống thường ngày) và Teil 2 (Thông báo tại trung tâm mua sắm và bến xe).',
     durationMinutes: 30,
     questionsCount: 5,
     status: 'not-started',
@@ -1017,7 +1006,6 @@ export const INITIAL_EXAMS: ExamSeedRecord[] = [
     theme: 'goethe',
     badge: 'B1',
     level: 'b1',
-    description: 'Modellsatz chính thức cho kỳ thi B1 Goethe gồm các phần đọc hiểu với chủ đề đời sống, môi trường và công việc tại Đức.',
     durationMinutes: 65,
     questionsCount: 12,
     status: 'in-progress',
@@ -1183,7 +1171,6 @@ Einzelhändler äußerten zunächst gemischte Reaktionen. Während Modegeschäft
       skill: 'lesen',
       badge: 'B1',
       level: 'b1',
-      description: 'Leseverstehen auf B1-Niveau zum Thema Reparatur und Nachhaltigkeit im Alltag.',
       durationMinutes: 20,
       questionsCount: 5,
       status: 'not-started',
@@ -1279,7 +1266,6 @@ Große Haushaltsgeräte wie Waschmaschinen oder Kühlschränke werden nicht repa
     theme: 'goethe',
     badge: 'A2',
     level: 'a2',
-    description: 'Đề thi trình độ A2: Thông báo, thư điện tử & thông tin cuộc sống thường nhật tại Đức.',
     durationMinutes: 30,
     questionsCount: 8,
     status: 'not-started',
@@ -1352,7 +1338,6 @@ Sarah`,
     theme: 'telc',
     badge: 'B1',
     level: 'b1',
-    description: 'Format đề thi telc B1 Zertifikat Deutsch với phần ghép tiêu đề và đọc hiểu chi tiết bài báo đời sống.',
     durationMinutes: 45,
     questionsCount: 10,
     status: 'not-started',
@@ -1406,7 +1391,6 @@ Die Volkshochschule bietet ab November neue Sprachkurse speziell für Senioren a
     theme: 'goethe',
     badge: 'B2',
     level: 'b2',
-    description: 'Đề thi đọc hiểu B2 nâng cao: Bốn quan điểm về tương lai làm việc từ xa (Homeoffice) và văn hóa công sở.',
     durationMinutes: 65,
     questionsCount: 15,
     status: 'in-progress',
@@ -1461,7 +1445,6 @@ Für unser Technologieunternehmen war die Umstellung auf Remote Work ein voller 
     theme: 'oesd',
     badge: 'B1',
     level: 'b1',
-    description: 'Đề thi đọc hiểu chuẩn ÖSD (Áo & Thụy Sĩ) với các bài đọc và ngữ liệu mang đặc trưng ngôn ngữ Áo (Österreichisches Deutsch).',
     durationMinutes: 65,
     questionsCount: 12,
     status: 'not-started',
@@ -1500,7 +1483,6 @@ Das traditionelle Wiener Kaffeehaus ist weit mehr als nur ein Ort zum Kaffeetrin
     theme: 'testdaf',
     badge: 'B2',
     level: 'b2',
-    description: 'Đề thi đọc hiểu học thuật TestDaF (TDN 3 - 5) dành cho học sinh chuẩn bị du học và nghiên cứu tại các trường đại học Đức.',
     durationMinutes: 60,
     questionsCount: 15,
     status: 'not-started',

@@ -6,9 +6,11 @@ test('builds deterministic state ids for each user and content kind', () => {
   assert.equal(userContentStateId('u1', 'lesson', 'lesson-1'), 'u1_lesson_lesson-1');
 });
 
-test('derives test state from draft and attempt history', () => {
-  assert.equal(deriveContentStatus('exam', { attemptCount: 0 }, true), 'in-progress');
-  assert.equal(deriveContentStatus('exam', { attemptCount: 1 }, false), 'completed');
+test('derives exam state from draft and last try', () => {
+  assert.equal(deriveContentStatus('exam', undefined, true), 'in-progress');
+  assert.equal(deriveContentStatus('exam', { status: 'completed', lastScore: { raw: 10, max: 10, percentage: 100 } }, false), 'completed');
+  assert.equal(deriveContentStatus('exam', { status: 'in-progress', lastScore: { raw: 5, max: 10, percentage: 50 } }, false), 'in-progress');
+  assert.equal(deriveContentStatus('exam', { lastScore: { raw: 5, max: 10, percentage: 50 } }, false), 'in-progress');
   assert.equal(deriveContentStatus('exam', undefined), 'not-started');
 });
 

@@ -9,6 +9,7 @@
     "lint": "tsc --noEmit -p tsconfig.json",
     "start": "node dist/backend/server/index.js",
     "seed": "tsx --env-file=../.env.server server/scripts/seedContent.ts",
+    "seed:grammar": "tsx --env-file=../.env.server server/scripts/seedGrammar.ts",
     "test": "node --import tsx --test server/__tests__/validation/content.test.ts server/__tests__/validation/exam.test.ts server/__tests__/services/grading.test.ts server/__tests__/services/publicAttempt.test.ts server/__tests__/services/publicCatalog.test.ts server/__tests__/services/publicIdFormat.test.ts server/__tests__/services/streak.test.ts server/__tests__/services/userState.test.ts",
     "backfill:public-ids": "tsx --env-file=../.env.server server/scripts/migrations/backfillPublicIds.ts"
   },

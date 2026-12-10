@@ -22,15 +22,12 @@ const PLACEHOLDER = `{
     "kind": "exam",
     "level": "b1",
     "title": "Goethe-Zertifikat B1 - Lesen Test 3",
-    "description": { "vi": "..." },
     "topics": ["..."],
     "availableModes": ["timed", "practice"],
     "defaultMode": "practice",
     "skill": "lesen",
     "provider": "goethe",
-    "examNumber": 3,
-    "format": "mini-test",
-    "timing": { "kind": "countdown", "durationMinutes": 20, "allowPause": true, "navigation": "free" },
+    "timing": { "durationMinutes": 20, "allowPause": true, "navigation": "free" },
     "grading": { "method": "auto", "passingPercentage": 60 },
     "isProOnly": false,
     "isPublished": false,
@@ -143,7 +140,7 @@ export function ImportPanel({ items, onPreview, onSaved, onNotice }: ImportPanel
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="inline-flex rounded-lg border border-[#9382ff]/20 p-1">
-          {(['exam', 'lesson'] as const).map((value) => (
+          {(['exam', 'lesson', 'tip'] as const).map((value) => (
             <button
               key={value}
               type="button"
@@ -152,7 +149,7 @@ export function ImportPanel({ items, onPreview, onSaved, onNotice }: ImportPanel
                 kind === value ? 'bg-[#5046e4] text-white' : 'text-[#a8a6b7] hover:text-[#f4f0ff]'
               }`}
             >
-              {value === 'exam' ? 'Đề thi' : 'Bài học'}
+              {value === 'exam' ? 'Đề thi' : value === 'lesson' ? 'Bài học' : 'Mẹo thi'}
             </button>
           ))}
         </div>

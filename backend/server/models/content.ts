@@ -42,6 +42,7 @@ export interface ExamDraftDoc {
   activePartIndex: number;
   currentItemIndex: number;
   secondsRemaining: number | null;
+  secondsSpent?: number;
   audioPlays: Record<string, number>;
   highlights: { id: string; stimulusId: string; text: string; color: string }[];
   startedAt: string;
@@ -75,7 +76,8 @@ export interface UserContentStateDoc {
   progress?: { done: number; total: number; percentage: number };
   lastScore?: { raw: number; max: number; percentage: number };
   bestPercentage?: number;
-  attemptCount: number;
+  lastMode?: ContentMode;
+  attemptCount?: number;
   lastAttemptId?: string;
   lastBlockIndex?: number;
   doneBlockIds?: string[];

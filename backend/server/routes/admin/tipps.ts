@@ -35,14 +35,14 @@ adminTippsRouter.get('/:tipId', async (req, res) => {
       readDocument('tipps_content', current.id),
       readDocument('tipps_keys', current.id),
     ]);
-    if (!content || !keys) {
-      res.status(404).json({ error: 'Tipp content or answer keys not found' });
+    if (!content) {
+      res.status(404).json({ error: 'Tipp content not found' });
       return;
     }
     res.json({
       catalog: current,
       content: content as TipContentDoc,
-      keys: keys as AnswerKeysDoc,
+      keys: (keys ?? { contentId: current.id, version: current.version, keys: {} }) as AnswerKeysDoc,
     });
   } catch (error) {
     console.error('[GET /api/admin/tipps/:tipId]', error);
@@ -147,13 +147,9 @@ adminTippsRouter.patch('/:tipId/publish', async (req, res) => {
         readDocument('tipps_keys', current.id),
       ]);
       const blocks = (content as TipContentDoc | undefined)?.blocks;
-      const keyMap = (keys as AnswerKeysDoc | undefined)?.keys;
+      const keyMap = ((keys as AnswerKeysDoc | undefined)?.keys ?? {}) as Record<string, unknown>;
       if (!Array.isArray(blocks) || blocks.length === 0) {
         res.status(400).json({ error: 'Cannot publish a tipp without content blocks' });
-        return;
-      }
-      if (!keyMap) {
-        res.status(400).json({ error: 'Cannot publish a tipp without answer keys' });
         return;
       }
       const missing = blocks

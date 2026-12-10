@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clock, Lightbulb, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Clock, Lightbulb, RotateCcw } from 'lucide-react';
 import type { TipDoc, UserContentStateView } from '@tiengduc/api-contracts';
 import type { ExamSkill } from '../types';
 
@@ -36,6 +36,7 @@ function TipCard({
   onOpenTip: (tip: CatalogTip) => void;
 }) {
   const skill = tip.skill ? skillLabels[tip.skill] : 'Chung';
+  const isRead = tip.user?.status === 'completed';
 
   return (
     <article className="reflect-panel flex h-full flex-col rounded-2xl border border-[#9382ff]/20 p-5">
@@ -46,6 +47,12 @@ function TipCard({
         <span className="rounded-full border border-[#9382ff]/20 px-2.5 py-1 text-[10px] font-mono font-bold uppercase tracking-wide text-[#a8a6b7]">
           {showSkill ? skill : 'Mẹo'}
         </span>
+        {isRead ? (
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">
+            <CheckCircle2 className="h-3 w-3" />
+            Đã xem
+          </span>
+        ) : null}
         <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-[#918ea0]">
           <Clock className="h-3.5 w-3.5 text-[#9382ff]" />
           {tip.estimatedMinutes} phút
@@ -55,21 +62,18 @@ function TipCard({
       <h3 className="mt-4 text-base font-bold leading-snug text-[#f4f0ff]">
         {tip.title}
       </h3>
-      <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[#a8a6b7]">
-        {tip.description.vi}
-      </p>
 
       <div className="mt-auto flex items-center justify-between border-t border-[#9382ff]/10 pt-4">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#9382ff]">
+        <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${isRead ? 'text-emerald-300' : 'text-[#9382ff]'}`}>
           <Lightbulb className="h-3.5 w-3.5" />
-          Mẹo &amp; chiến thuật
+          {isRead ? 'Bạn đã xem mẹo này' : 'Mẹo & chiến thuật'}
         </span>
         <button
           type="button"
           onClick={() => onOpenTip(tip)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5046e4] to-[#9382ff] px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-95"
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-opacity hover:opacity-95 ${isRead ? 'border border-[#9382ff]/30 bg-transparent text-[#c8bfff]' : 'bg-gradient-to-r from-[#5046e4] to-[#9382ff] text-white'}`}
         >
-          Xem mẹo
+          {isRead ? 'Đọc lại' : 'Xem mẹo'}
         </button>
       </div>
     </article>
@@ -130,7 +134,7 @@ export const StrategyTipsView: React.FC<StrategyTipsViewProps> = ({
         skill,
         tips: tips
           .filter((tip) => tip.skill === skill)
-          .sort((a, b) => a.order - b.order),
+          .sort((a, b) => a.title.localeCompare(b.title)),
       })).filter((group) => group.tips.length > 0)
     : [{ skill: null as ExamSkill | null, tips }];
 

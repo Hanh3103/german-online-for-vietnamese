@@ -33,7 +33,7 @@ Firebase Hosting routes `/api/**` to the Cloud Run service `tiengduc-api`.
 
 ## Exam and lesson content API
 
-Exams, lessons, and tips are separate Firestore catalog entries. Their versioned content and answer keys are stored separately so answer keys are never included in public content responses. Exams identify the exam provider (Goethe, telc, ÖSD, or TestDaF); a lesson's optional `theme` is a topical category such as IT, cartoons, or the environment. `isProOnly` controls access independently of content topics. Lessons use tracks like `practice`, `vocabulary`, `grammar`, `culture` (strategy tips live in the `tipps` collection).
+Exams, lessons, and tips are separate Firestore catalog entries. Their versioned content and answer keys are stored separately so answer keys are never included in public content responses. Exams identify the exam provider (Goethe, telc, ÖSD, or TestDaF); a lesson's `theme` is a required topical category such as IT, cartoons, or the environment. Tips do not carry a `theme`. `isProOnly` controls access independently of content topics. Lessons use `track` to decide where they appear in the learner UI: `practice` lessons require a `skill` (`lesen`, `hoeren`, `schreiben`, `sprechen`) and are listed in the matching skill tab; `vocabulary` lessons are listed on the Wortschatz page; `grammar` lessons are listed on the Grammatik page. Strategy tips live in the `tipps` collection. Every exam is a countdown-timed test (`timing` holds `durationMinutes`, `allowPause`, and `navigation`).
 
 Users, exams, lessons, and tips also receive sequential public codes (`U1`, `T1`, `L1`, `P1`). These are returned in API responses for reference but are not displayed in the UI and do not replace Firebase UIDs or Firestore document IDs used for authorization and relationships. For an existing Firestore project, first preview and then apply the backfill before deploying code that allocates new content codes:
 
@@ -73,16 +73,10 @@ erDiagram
         string kind "exam"
         string level
         string title
-        object description
-        object cardNote
-        object cover
         array availableModes
         string defaultMode
         string skill
         string provider
-        number examNumber
-        string setId
-        string format
         object timing
         object grading
         object stats
@@ -115,13 +109,14 @@ erDiagram
         number activePartIndex
         number currentItemIndex
         number secondsRemaining
+        number secondsSpent
         object audioPlays
         array highlights
         string startedAt
         string updatedAt
     }
     attempts {
-        string id PK
+        string id PK "userId_examId"
         string userId
         string examId
         number examVersion
@@ -148,14 +143,8 @@ erDiagram
         string kind "lesson"
         string level
         string title
-        object description
-        object cardNote
-        object cover
-        string theme
         string skill
         string track
-        number order
-        string unitId
         number estimatedMinutes
         array availableModes
         string defaultMode
@@ -184,12 +173,7 @@ erDiagram
         string kind "tip"
         string level
         string title
-        object description
-        object cardNote
-        object cover
-        string theme
         string skill
-        number order
         number estimatedMinutes
         array availableModes
         string defaultMode
@@ -224,8 +208,7 @@ erDiagram
         object progress
         object lastScore
         number bestPercentage
-        number attemptCount
-        string lastAttemptId
+        string lastMode
         number lastBlockIndex
         array doneBlockIds
         string completedAt
@@ -273,12 +256,14 @@ erDiagram
     }
 ```
 
+Each user keeps a single attempt document per exam, keyed `${userId}_${examId}`. Starting an exam pre-fills from that saved attempt only when the requested mode matches its `mode`; starting in a different mode begins blank. Submitting overwrites the same document, so `GET /api/attempts` returns at most one entry per exam. An exam is marked `completed` only when every item was answered and every auto-graded result is correct; otherwise it stays `in-progress`.
+
 ### Routes
 
 - Catalog and content: `GET /api/exams`, `GET /api/exams/:examId`, `POST /api/exams/:examId/start`, `GET /api/lessons`, `GET /api/lessons/:lessonId`, `GET /api/lessons/:lessonId/content`, `GET /api/tipps`, `GET /api/tipps/:tipId`, `GET /api/tipps/:tipId/content`
 - Practice: `POST /api/exams/:examId/check`, `POST /api/exams/:examId/submit`, `PUT /api/exams/:examId/draft`, `PUT /api/lessons/:lessonId/progress`, `POST /api/lessons/:lessonId/check`, `PUT /api/tipps/:tipId/progress`, `POST /api/tipps/:tipId/check`
 - Saved content/history: `GET /api/bookmarks`, `PUT /api/exams/:examId/bookmark`, `PUT /api/lessons/:lessonId/bookmark`, `PUT /api/tipps/:tipId/bookmark`, `GET /api/attempts`, `GET /api/attempts/:attemptId`
-- Vocabulary and account: `GET /api/vocab/lookup`, `/api/vocab/notebook`, `GET /api/me/stats`
+- Vocabulary and account: `GET /api/vocab/lookup`, `GET /api/vocab/notebook`, `GET /api/vocab/notebook/ids`, `POST /api/vocab/notebook/custom`, `PUT /api/vocab/notebook/:entryId`, `DELETE /api/vocab/notebook/:entryId`, `POST /api/me/profile`, `GET /api/me/stats`
 - Admin CRUD: `/api/admin/exams`, `/api/admin/lessons`, and `/api/admin/tipps` (`GET` list, `GET /:id` full `{ catalog, content, keys }` bundle, `POST` create, `PUT /:id` update, `DELETE /:id`), plus `POST /validate` (dry-run validation) and `PATCH /:id/publish`; requests require a Firebase ID token with the `admin: true` custom claim. Pro-only content requires the `pro: true` custom claim.
 
 Backend routes are organized by access boundary under `backend/server/routes/public`,
@@ -294,9 +279,11 @@ Routes that return exam or lesson content never include answer keys. Practice ch
 
 ### Admin UI
 
-The admin console is a separate Vite entry (`frontend/admin.html` → `frontend/src/admin`) served at `/admin`, so it is not part of the learner bundle. It signs in with Firebase Auth, calls only `/api/admin/*`, and never writes to Firestore from the browser. The console lists exams, lessons, and tips with a publish toggle and delete actions. Exam/lesson content can be authored via the structured form editor or by importing a `{ catalog, content, keys }` bundle; both support Validate → Preview → Save. Select **Sửa** to load a bundle into the form (save uses `PUT` and bumps the version). Tip (tipp) CRUD is available via `/api/admin/tipps/*` and tips are listed/deletable in the console; a dedicated tip form editor may be added later. In development, `npm run dev --workspace frontend` serves it at `http://localhost:3000/admin`.
+The admin console is a separate Vite entry (`frontend/admin.html` → `frontend/src/admin`) served at `/admin`, so it is not part of the learner bundle. It signs in with Firebase Auth, calls only `/api/admin/*`, and never writes to Firestore from the browser. The console lists exams, lessons, and tips with a publish toggle and delete actions. Exams, lessons, and tips can be authored via the structured form editor (including a dedicated tip form) or by importing a `{ catalog, content, keys }` bundle; both support Validate → Preview → Save. Select **Sửa** to load a bundle into the form (save uses `PUT` and bumps the version). For practice lessons the form requires a `skill`, since practice lessons without one would not appear in any learner tab. In development, `npm run dev --workspace frontend` serves it at `http://localhost:3000/admin`.
 
 For local development only, set `ADMIN_AUTH_DISABLED=true` in `.env.server` (backend) and `VITE_ADMIN_AUTH_DISABLED=true` in `frontend/.env.development.local` to bypass the sign-in and admin-claim checks. These flags make `/api/admin` unauthenticated — never enable them in a deployed environment.
+
+The learner app has an equivalent dev bypass: `USER_AUTH_DISABLED=true` in `.env.server` makes `/api/me` routes act as the fixed `dev-user` account, and `VITE_AUTH_DISABLED=true` in the frontend skips the learner auth gate. When the bypass is on, the account UI still loads `/api/vocab/notebook`, stats, and attempts for `dev-user`, so seeded/saved data appears without signing in — never enable these in a deployed environment.
 
 ## Seeding content
 

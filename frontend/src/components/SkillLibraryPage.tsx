@@ -136,8 +136,7 @@ export const SkillLibraryPage: React.FC<SkillLibraryPageProps> = ({
     return practiceLessons.filter((lesson) => {
       const searchMatch =
         !query ||
-        lesson.title.toLowerCase().includes(query) ||
-        lesson.description.vi.toLowerCase().includes(query);
+        lesson.title.toLowerCase().includes(query);
       const levelMatch =
         selectedLevel === 'all' || lesson.level.toLowerCase() === selectedLevel;
       const statusMatch =
@@ -154,8 +153,7 @@ export const SkillLibraryPage: React.FC<SkillLibraryPageProps> = ({
     return exams.filter((exam) => {
       const searchMatch =
         !query ||
-        exam.title.toLowerCase().includes(query) ||
-        exam.description.toLowerCase().includes(query);
+        exam.title.toLowerCase().includes(query);
       const levelMatch = selectedLevel === 'all' || exam.level === selectedLevel;
       const providerMatch =
         selectedProvider === 'all' ||
@@ -451,9 +449,6 @@ export const SkillLibraryPage: React.FC<SkillLibraryPageProps> = ({
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-[#9382ff]/20 text-[#c8bfff] font-bold">
-                    ĐỀ THI MẪU GOETHE &amp; TELC
-                  </span>
                   <span className="text-[11px] text-emerald-400 font-mono font-medium">
                     ✓ Có sẵn {exams.length} bộ đề thi thử
                   </span>
@@ -461,9 +456,6 @@ export const SkillLibraryPage: React.FC<SkillLibraryPageProps> = ({
                 <h3 className="text-sm sm:text-base font-bold text-[#f4f0ff] mt-1 font-display">
                   {activeTabConfig.promoBanner?.description}
                 </h3>
-                <p className="text-xs text-[#a8a6b7] mt-0.5">
-                  Làm bài thi chuẩn format có bấm giờ thực tế và giải thích chi tiết đáp án.
-                </p>
               </div>
             </div>
             <button
@@ -485,7 +477,6 @@ export const SkillLibraryPage: React.FC<SkillLibraryPageProps> = ({
           errorState
         ) : filteredLessons.length > 0 ? (
           <LessonsCatalogView
-            skill={skill}
             hideHeader
             lessons={filteredLessons}
             onOpenLesson={onOpenLesson}

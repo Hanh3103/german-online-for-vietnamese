@@ -5,16 +5,30 @@ import {
   Search,
   RotateCw,
 } from 'lucide-react';
+import type { LessonDoc, UserContentStateView } from '@tiengduc/api-contracts';
 import { VocabItem } from '../types';
+import { LessonsCatalogView } from './LessonsCatalogView';
+
+type CatalogLesson = LessonDoc & { user: UserContentStateView | null };
 
 interface VocabViewProps {
   vocabList: VocabItem[];
   onToggleVocabBookmark: (id: string) => void;
+  lessons?: CatalogLesson[];
+  lessonsLoading?: boolean;
+  lessonsError?: string | null;
+  onOpenLesson?: (lesson: CatalogLesson) => void;
+  onToggleLessonBookmark?: (lessonId: string) => void;
 }
 
 export const VocabView: React.FC<VocabViewProps> = ({
   vocabList,
   onToggleVocabBookmark,
+  lessons = [],
+  lessonsLoading = false,
+  lessonsError = null,
+  onOpenLesson = () => {},
+  onToggleLessonBookmark = () => {},
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLevel, setSelectedLevel] = useState<string>('all');
@@ -45,7 +59,29 @@ export const VocabView: React.FC<VocabViewProps> = ({
   const currentFlashcard = filteredVocab[flashcardIndex] || filteredVocab[0];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {/* Vocabulary lessons published with track "vocabulary" */}
+      {lessons.length > 0 && (
+        <section className="space-y-4">
+          <div>
+            <h3 className="text-xl sm:text-2xl font-black text-[#f4f0ff] font-display">
+              Bài học từ vựng
+            </h3>
+            <p className="text-xs sm:text-sm text-[#a8a6b7] mt-1">
+              Bài học chuyên sâu về từ vựng theo chủ đề và cấp độ.
+            </p>
+          </div>
+          <LessonsCatalogView
+            hideHeader
+            loading={lessonsLoading}
+            error={lessonsError}
+            lessons={lessons}
+            onOpenLesson={onOpenLesson}
+            onToggleBookmark={onToggleLessonBookmark}
+          />
+        </section>
+      )}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

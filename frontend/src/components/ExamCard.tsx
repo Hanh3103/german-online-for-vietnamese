@@ -106,13 +106,13 @@ export const ExamCard: React.FC<ExamCardProps> = ({
               {exam.status === 'in-progress' ? (
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#9382ff] bg-[#5046e4]/20 px-2.5 py-0.5 rounded-full border border-[#9382ff]/30">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#9382ff] animate-pulse"></span>
-                  Đang làm: {exam.answeredQuestions || 24}/{exam.totalQuestions || 30} (
-                  {exam.progressPercentage || 80}%)
+                  Đang làm: {exam.answeredQuestions ?? 0}/{exam.totalQuestions ?? exam.questionsCount ?? 0} (
+                  {exam.progressPercentage ?? 0}%)
                 </span>
               ) : exam.status === 'completed' ? (
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-400 bg-emerald-500/20 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                  Đã hoàn thành ({exam.scoreAchieved || 28}/{exam.totalQuestions || 30})
+                  Đã hoàn thành ({exam.scoreAchieved ?? 0}/{exam.totalQuestions ?? exam.questionsCount ?? 0})
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#a8a6b7] bg-[#10093a] px-2.5 py-0.5 rounded-full border border-[#9382ff]/15">
@@ -128,9 +128,14 @@ export const ExamCard: React.FC<ExamCardProps> = ({
               )}
             </div>
 
-            <span className="text-[11px] font-mono text-[#918ea0]">
-              {exam.targetScoreText}
-            </span>
+            <div className="flex items-center gap-2 text-[11px] font-mono text-[#918ea0]">
+              {exam.lastMode && (
+                <span className="rounded-full border border-[#9382ff]/15 bg-[#10093a] px-2 py-0.5 text-[#a8a6b7]">
+                  {exam.lastMode === 'timed' ? 'Có bấm giờ' : 'Luyện tập tự do'}
+                </span>
+              )}
+              <span>{exam.targetScoreText}</span>
+            </div>
           </div>
 
           <h4
@@ -140,16 +145,14 @@ export const ExamCard: React.FC<ExamCardProps> = ({
             {exam.title}
           </h4>
 
-          <p className="text-xs text-[#a8a6b7] mt-1 leading-relaxed line-clamp-2">
-            {exam.description}
-          </p>
+
 
           {/* Cosmic Lavender Progress Bar if in progress */}
           {exam.status === 'in-progress' && (
             <div className="mt-3 w-full bg-[#10093a] h-1.5 rounded-full overflow-hidden max-w-md border border-[#9382ff]/10">
               <div
                 className="bg-gradient-to-r from-[#5046e4] to-[#9382ff] h-full rounded-full transition-all duration-700 shadow-[0_0_8px_rgba(147,130,255,0.5)]"
-                style={{ width: `${exam.progressPercentage || 80}%` }}
+                style={{ width: `${exam.progressPercentage ?? 0}%` }}
               ></div>
             </div>
           )}

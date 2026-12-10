@@ -17,8 +17,7 @@ function stringQuery(value: unknown): string | undefined {
 function matchesSearch(tip: TipDoc, query?: string): boolean {
   if (!query) return true;
   const needle = query.toLocaleLowerCase();
-  return tip.title.toLocaleLowerCase().includes(needle) ||
-    tip.description.vi.toLocaleLowerCase().includes(needle);
+  return tip.title.toLocaleLowerCase().includes(needle);
 }
 
 async function getGlossary(ids: string[]) {
@@ -79,7 +78,7 @@ tippsRouter.get('/', optionalAuth, async (req, res) => {
         user: req.uid ? toStateView(states.get(tip.id)) : null,
       }))
       .filter((tip) => !status || status === 'all' || tip.user?.status === status)
-      .sort((left, right) => left.order - right.order || left.title.localeCompare(right.title));
+      .sort((left, right) => left.title.localeCompare(right.title));
     res.json(items);
   } catch (error) {
     console.error('[GET /api/tipps]', error);

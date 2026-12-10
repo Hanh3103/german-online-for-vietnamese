@@ -27,16 +27,8 @@ type BookmarkItem = Record<string, unknown> & {
 function matchesQuery(item: Record<string, unknown>, query: string) {
   const needle = query.toLocaleLowerCase();
   const title = typeof item.title === 'string' ? item.title : '';
-  const description =
-    typeof item.description === 'object' &&
-    item.description !== null &&
-    'vi' in item.description &&
-    typeof item.description.vi === 'string'
-      ? item.description.vi
-      : '';
   const topics = Array.isArray(item.topics) ? item.topics.filter((topic) => typeof topic === 'string') : [];
   return title.toLocaleLowerCase().includes(needle) ||
-    description.toLocaleLowerCase().includes(needle) ||
     topics.some((topic) => topic.toLocaleLowerCase().includes(needle));
 }
 
@@ -123,7 +115,6 @@ examBookmarkRouter.put('/:examId/bookmark', async (req, res) => {
       saved,
       ...(saved ? { savedAt: new Date().toISOString() } : {}),
       status: 'not-started',
-      attemptCount: 0,
       updatedAt: new Date().toISOString(),
     }, { merge: true });
     res.json({ ok: true, saved });
@@ -150,11 +141,9 @@ lessonBookmarkRouter.put('/:lessonId/bookmark', async (req, res) => {
         userId: req.uid,
         kind: 'lesson',
         contentId: lesson.id,
-        skill: lesson.skill,
+        ...(lesson.skill ? { skill: lesson.skill } : {}),
         saved: req.body.saved,
         ...(req.body.saved ? { savedAt: new Date().toISOString() } : {}),
-        status: 'not-started',
-        attemptCount: 0,
         updatedAt: new Date().toISOString(),
       }, { merge: true });
     res.json({ ok: true, saved: req.body.saved });
@@ -181,11 +170,9 @@ tipBookmarkRouter.put('/:tipId/bookmark', async (req, res) => {
         userId: req.uid,
         kind: 'tip',
         contentId: tip.id,
-        skill: tip.skill,
+        ...(tip.skill ? { skill: tip.skill } : {}),
         saved: req.body.saved,
         ...(req.body.saved ? { savedAt: new Date().toISOString() } : {}),
-        status: 'not-started',
-        attemptCount: 0,
         updatedAt: new Date().toISOString(),
       }, { merge: true });
     res.json({ ok: true, saved: req.body.saved });

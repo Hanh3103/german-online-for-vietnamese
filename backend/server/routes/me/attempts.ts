@@ -52,17 +52,35 @@ examSubmissionRouter.post('/:examId/submit', optionalAuth, async (req, res) => {
       userId: req.uid,
     });
     const publicAttempt = withoutUserId(graded.attempt);
+    const items = allItems(bundle.content);
+    const allAnswered = items.every((item) => {
+      if (item.type === 'writing' || item.type === 'speaking') {
+        const response = responses?.[item.id];
+        return !!(response && ((typeof response.text === 'string' && response.text.trim()) || typeof response.storagePath === 'string'));
+      }
+      return typeof answers[item.id] === 'string' && answers[item.id].length > 0;
+    });
+    const allCorrect = items.length > 0 && items.every((item) => graded.attempt.results[item.id]?.correct === true);
+    const completed = allAnswered && allCorrect;
+    const correctCount = items.filter((item) => graded.attempt.results[item.id]?.correct === true).length;
+    const userState = {
+      status: completed ? 'completed' : 'in-progress',
+      progress: progressView(correctCount, items.length),
+      lastScore: graded.attempt.score,
+    } as const;
+
     if (!req.uid) {
-      res.json({ persisted: false, attempt: publicAttempt, review: graded.review, streak: null });
+      res.json({ persisted: false, attempt: publicAttempt, review: graded.review, streak: null, userState });
       return;
     }
 
     const now = new Date();
-    const attemptRef = db.collection('attempts').doc();
+    const attemptId = `${req.uid}_${bundle.exam.id}`;
+    const attemptRef = db.collection('attempts').doc(attemptId);
     const stateRef = db.collection('user_content_state').doc(userContentStateId(req.uid, 'exam', bundle.exam.id));
     const draftRef = db.collection('exam_drafts').doc(`${req.uid}_${bundle.exam.id}`);
     const statsRef = db.collection('user_stats').doc(req.uid);
-    let streakResponse: ReturnType<typeof dailyGoalStatus> & { current: number; longest: number };
+    let streakResponse: ReturnType<typeof dailyGoalStatus> & { current: number; longest: number } | undefined;
     await db.runTransaction(async (transaction) => {
       const [stateSnapshot, statsSnapshot] = await Promise.all([
         transaction.get(stateRef),
@@ -71,8 +89,8 @@ examSubmissionRouter.post('/:examId/submit', optionalAuth, async (req, res) => {
       const oldState = stateSnapshot.data() as UserContentStateDoc | undefined;
       const oldStats = statsSnapshot.data() as UserStatsDoc | undefined;
       const persistedAttempt = { ...graded.attempt, userId: req.uid, createdAt: now.toISOString(), submittedAt: now.toISOString() };
-      const attemptCount = (oldState?.attemptCount ?? 0) + 1;
-      transaction.create(attemptRef, persistedAttempt);
+      const nextStatus = completed ? 'completed' : 'in-progress';
+      transaction.set(attemptRef, persistedAttempt, { merge: false });
       transaction.set(stateRef, {
         ...oldState,
         userId: req.uid,
@@ -81,25 +99,49 @@ examSubmissionRouter.post('/:examId/submit', optionalAuth, async (req, res) => {
         skill: bundle.exam.skill,
         saved: oldState?.saved ?? false,
         ...(oldState?.savedAt ? { savedAt: oldState.savedAt } : {}),
-        status: 'completed',
-        progress: progressView(allItems(bundle.content).length, allItems(bundle.content).length),
+        status: nextStatus,
+        progress: progressView(correctCount, items.length),
         lastScore: graded.attempt.score,
         bestPercentage: mode === 'timed'
           ? Math.max(oldState?.bestPercentage ?? 0, graded.attempt.score.percentage)
           : oldState?.bestPercentage,
-        attemptCount,
-        lastAttemptId: attemptRef.id,
+        lastMode: mode,
+        ...(completed ? { completedAt: oldState?.completedAt ?? now.toISOString() } : {}),
         updatedAt: now.toISOString(),
       }, { merge: true });
       transaction.delete(draftRef);
-      const stats = qualifyDailyCompletion(oldStats, req.uid!, 'exam', bundle.exam.id, now);
-      transaction.set(statsRef, stats);
-      streakResponse = {
-        ...dailyGoalStatus(stats, now),
-        current: currentStreak(stats, now),
-        longest: stats.streak.longest,
-      };
+      if (completed) {
+        const stats = qualifyDailyCompletion(oldStats, req.uid!, 'exam', bundle.exam.id, now);
+        transaction.set(statsRef, stats);
+        streakResponse = {
+          ...dailyGoalStatus(stats, now),
+          current: currentStreak(stats, now),
+          longest: stats.streak.longest,
+        };
+      } else if (oldStats) {
+        streakResponse = {
+          ...dailyGoalStatus(oldStats, now),
+          current: currentStreak(oldStats, now),
+          longest: oldStats.streak.longest,
+        };
+      }
     });
+
+    try {
+      const oldAttempts = await db.collection('attempts')
+        .where('userId', '==', req.uid)
+        .where('examId', '==', bundle.exam.id)
+        .get();
+      const stale = oldAttempts.docs.filter((doc) => doc.id !== attemptId);
+      if (stale.length > 0) {
+        const batch = db.batch();
+        stale.forEach((doc) => batch.delete(doc.ref));
+        await batch.commit();
+      }
+    } catch (cleanupError) {
+      console.error('[POST /api/exams/:examId/submit] attempt cleanup failed', cleanupError);
+    }
+
     const vocabIds = bundle.content.parts.flatMap((part) =>
       part.stimuli.flatMap((stimulus) => stimulus.type === 'text' ? stimulus.vocabIds ?? [] : [])
     );
@@ -110,7 +152,8 @@ examSubmissionRouter.post('/:examId/submit', optionalAuth, async (req, res) => {
       review: graded.review,
       glossary: mode === 'practice' ? await glossaryFor([...vocabIds, ...transcriptIds]) : {},
       transcripts: bundle.keys.transcripts ?? {},
-      streak: streakResponse!,
+      streak: streakResponse ?? null,
+      userState,
     });
   } catch (error) {
     console.error('[POST /api/exams/:examId/submit]', error);
@@ -137,8 +180,17 @@ attemptsRouter.get('/', async (req, res) => {
     if (typeof req.query.examId === 'string' && req.query.examId.trim()) {
       query = query.where('examId', '==', req.query.examId.trim());
     }
-    const snapshot = await query.orderBy('createdAt', 'desc').limit(rawLimit).get();
-    res.json(snapshot.docs.map((doc) => attemptView(doc.id, doc.data())));
+    // Avoid a composite-index requirement by sorting in memory.
+    const snapshot = await query.get();
+    const sorted = snapshot.docs
+      .slice()
+      .sort((a, b) => {
+        const av = String((a.data() as Record<string, unknown>).createdAt ?? '');
+        const bv = String((b.data() as Record<string, unknown>).createdAt ?? '');
+        return bv.localeCompare(av);
+      })
+      .slice(0, rawLimit);
+    res.json(sorted.map((doc) => attemptView(doc.id, doc.data())));
   } catch (error) {
     console.error('[GET /api/attempts]', error);
     res.status(500).json({ error: 'Failed to fetch attempts' });

@@ -116,28 +116,7 @@ export function ExamForm({
           <TextInput value={catalog.title} onChange={(title) => setCatalog({ title })} />
         </Field>
 
-        <LocalizedFields
-          label="Mô tả"
-          value={catalog.description}
-          onChange={(description) => setCatalog({ description })}
-        />
-
-        <LocalizedFields
-          label="Card note (tuỳ chọn)"
-          value={catalog.cardNote ?? { vi: '' }}
-          onChange={(cardNote) => setCatalog({ cardNote })}
-          rows={2}
-        />
-
-        <Row cols={3}>
-          <Field label="Ảnh cover (URL, tuỳ chọn)">
-            <TextInput
-              value={catalog.cover?.imageUrl ?? ''}
-              onChange={(imageUrl) =>
-                setCatalog({ cover: imageUrl.trim() ? { imageUrl } : undefined })
-              }
-            />
-          </Field>
+        <Row cols={2}>
           <Field label="Skill">
             <Select
               value={catalog.skill}
@@ -164,28 +143,7 @@ export function ExamForm({
           </Field>
         </Row>
 
-        <Row cols={3}>
-          <Field label="Số đề">
-            <NumberInput value={catalog.examNumber} min={1} onChange={(examNumber) => setCatalog({ examNumber })} />
-          </Field>
-          <Field label="Set ID (tuỳ chọn)">
-            <TextInput
-              value={catalog.setId ?? ''}
-              onChange={(setId) => setCatalog({ setId: setId.trim() ? setId : undefined })}
-            />
-          </Field>
-          <Field label="Format">
-            <Select
-              value={catalog.format}
-              onChange={(format) => setCatalog({ format })}
-              options={[
-                { value: 'full-simulation', label: 'Full simulation' },
-                { value: 'section-practice', label: 'Section practice' },
-                { value: 'mini-test', label: 'Mini test' },
-              ]}
-            />
-          </Field>
-        </Row>
+
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-[#9382ff]/15 p-3">
@@ -225,18 +183,7 @@ export function ExamForm({
 
         <div className="rounded-xl border border-[#9382ff]/15 p-3">
           <p className="text-xs font-bold text-[#a8a6b7]">Timing</p>
-          <Row cols={4}>
-            <Field label="Kiểu">
-              <Select
-                value={catalog.timing.kind}
-                onChange={(kind) => setCatalog({ timing: { ...catalog.timing, kind } })}
-                options={[
-                  { value: 'countdown', label: 'Countdown' },
-                  { value: 'audio-paced', label: 'Audio-paced' },
-                  { value: 'per-task', label: 'Per task' },
-                ]}
-              />
-            </Field>
+          <Row cols={3}>
             <Field label="Số phút">
               <NumberInput
                 value={catalog.timing.durationMinutes}

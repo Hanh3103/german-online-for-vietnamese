@@ -8,7 +8,7 @@ export function toExamViewModel(
   const score = user?.lastScore;
   const targetText = exam.targetScore !== undefined
     ? `Mục tiêu: Đạt ${exam.targetScore}/${exam.maxScore} điểm`
-    : exam.cardNote?.vi ?? '';
+    : '';
   const savedDate = user?.savedAt
     ? new Date(user.savedAt).toLocaleDateString('vi-VN')
     : undefined;
@@ -20,7 +20,6 @@ export function toExamViewModel(
     skill: exam.skill,
     badge: exam.level.toUpperCase() as ExamViewModel['badge'],
     level: exam.level as ExamViewModel['level'],
-    description: exam.description.vi,
     durationMinutes: exam.durationMinutes,
     questionsCount: exam.itemCount,
     status: user?.status ?? 'not-started',
@@ -29,6 +28,7 @@ export function toExamViewModel(
     totalQuestions: user?.progress?.total ?? exam.itemCount,
     scoreAchieved: score?.raw,
     maxScore: score?.max ?? exam.maxScore,
+    lastMode: user?.lastMode,
     saved: user?.saved ?? false,
     savedDate,
     targetScoreText: targetText,
@@ -42,7 +42,6 @@ export function toHearingLesson(lesson: LessonDoc & { user?: UserContentStateVie
     id: lesson.id,
     level: lesson.level.toUpperCase() as HearingLesson['level'],
     title: lesson.title,
-    description: lesson.description.vi,
     duration: `${lesson.estimatedMinutes} phút`,
     questionsCount: lesson.stats.exerciseCount,
     type: 'AUDIO',

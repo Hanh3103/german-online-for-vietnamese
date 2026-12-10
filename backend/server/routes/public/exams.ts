@@ -46,8 +46,8 @@ function matchesDuration(exam: ExamDoc, duration?: string): boolean {
 function matchesSearch(item: ExamDoc, query?: string): boolean {
   if (!query) return true;
   const needle = query.toLocaleLowerCase();
-  return item.title.toLocaleLowerCase().includes(needle) ||
-    item.description.vi.toLocaleLowerCase().includes(needle)}
+  return item.title.toLocaleLowerCase().includes(needle);
+}
 
 async function readUserState(userId: string, kind: 'exam', contentId: string) {
   const data = await readDocument('user_content_state', userContentStateId(userId, kind, contentId));
@@ -88,7 +88,7 @@ examsRouter.get('/', optionalAuth, async (req, res) => {
       .filter((exam) => !provider || provider === 'all' || exam.provider === provider)
       .filter((exam) => matchesDuration(exam, duration))
       .filter((exam) => matchesSearch(exam, query))
-      .sort((left, right) => left.examNumber - right.examNumber || left.title.localeCompare(right.title))
+      .sort((left, right) => left.title.localeCompare(right.title))
       .map((exam) => {
         const state = states.get(exam.id);
         const user = req.uid ? stateSummary(state, state?.status === 'in-progress') : null;

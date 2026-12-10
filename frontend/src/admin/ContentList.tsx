@@ -44,10 +44,10 @@ function Row({
 }) {
   const meta =
     item.kind === 'exam'
-      ? `${item.skill.toUpperCase()} · ${item.provider} · ${item.examNumber} đề`
+      ? `${item.skill.toUpperCase()} · ${item.provider}`
       : item.kind === 'tip'
         ? `${item.skill?.toUpperCase() ?? '—'} · ${item.estimatedMinutes} phút`
-        : `${(item as Extract<AdminCatalogItem, { kind: 'lesson' }>).track} · ${(item as Extract<AdminCatalogItem, { kind: 'lesson' }>).estimatedMinutes} phút`;
+        : `${(item as Extract<AdminCatalogItem, { kind: 'lesson' }>).track} · ${(item as Extract<AdminCatalogItem, { kind: 'lesson' }>).skill?.toUpperCase() ?? '—'} · ${(item as Extract<AdminCatalogItem, { kind: 'lesson' }>).estimatedMinutes} phút`;
 
   return (
     <div className="flex flex-col gap-3 border-b border-[#9382ff]/10 px-4 py-3 last:border-0 sm:flex-row sm:items-center sm:justify-between">
@@ -60,6 +60,11 @@ function Row({
           <span className="rounded bg-[#5046e4]/20 px-2 py-0.5 text-[10px] font-bold uppercase text-[#c8bfff]">
             {item.level}
           </span>
+          {item.kind === 'lesson' && item.track === 'practice' && !item.skill && (
+            <span className="rounded bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-300">
+              Thiếu skill
+            </span>
+          )}
           {item.publicId && (
             <span className="font-mono text-[10px] text-[#918ea0]">{item.publicId}</span>
           )}

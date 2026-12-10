@@ -27,7 +27,9 @@ export function deriveContentStatus(
 ): UserContentStateDoc['status'] {
   if (kind === 'exam') {
     if (hasDraft) return 'in-progress';
-    return (state?.attemptCount ?? 0) > 0 ? 'completed' : 'not-started';
+    if (state?.status === 'completed') return 'completed';
+    if (state?.status === 'in-progress' || state?.lastScore) return 'in-progress';
+    return 'not-started';
   }
   if (state?.status === 'completed') return 'completed';
   if ((state?.progress?.done ?? 0) > 0 || state?.lastBlockIndex !== undefined) {
@@ -45,6 +47,7 @@ export function toStateView(
     ...(state?.savedAt ? { savedAt: state.savedAt } : {}),
     ...(state?.progress ? { progress: state.progress } : {}),
     ...(state?.lastScore ? { lastScore: state.lastScore } : {}),
+    ...(state?.lastMode ? { lastMode: state.lastMode } : {}),
     ...(typeof state?.lastBlockIndex === 'number' ? { lastBlockIndex: state.lastBlockIndex } : {}),
     ...(state?.doneBlockIds ? { doneBlockIds: state.doneBlockIds } : {}),
   };

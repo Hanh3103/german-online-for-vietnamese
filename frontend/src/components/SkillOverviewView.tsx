@@ -26,7 +26,6 @@ import { ExamViewModel, HearingLesson, HearingSentence } from '../types';
 import { HearingModeTabs, HearingMode } from './HearingModeTabs';
 import { HearingModeSelection } from './HearingModeSelection';
 import type { LessonDoc, TipDoc, UserContentStateView } from '@tiengduc/api-contracts';
-import { LessonsCatalogView } from './LessonsCatalogView';
 import { StrategyTipsView } from './StrategyTipsView';
 
 type CatalogLesson = LessonDoc & { user: UserContentStateView | null };
@@ -251,8 +250,7 @@ export const SkillOverviewView: React.FC<SkillOverviewViewProps> = ({
         hearingStatusFilter === 'all' || lesson.status === hearingStatusFilter;
       const matchesSearch =
         !lessonSearchQuery.trim() ||
-        lesson.title.toLowerCase().includes(lessonSearchQuery.toLowerCase()) ||
-        lesson.description.toLowerCase().includes(lessonSearchQuery.toLowerCase());
+        lesson.title.toLowerCase().includes(lessonSearchQuery.toLowerCase());
 
       return matchesLevel && matchesType && matchesTopic && matchesStatus && matchesSearch;
     });
@@ -1260,9 +1258,6 @@ export const SkillOverviewView: React.FC<SkillOverviewViewProps> = ({
                         <h2 className="text-lg font-bold text-[#f4f0ff] mt-2 font-display">
                           {item.title}
                         </h2>
-                        <p className="text-xs text-[#a8a6b7] mt-1.5 leading-relaxed">
-                          {item.description}
-                        </p>
 
                         <div className="mt-3.5 h-1.5 rounded-full bg-[#10093a] overflow-hidden">
                           <div
@@ -1365,9 +1360,6 @@ export const SkillOverviewView: React.FC<SkillOverviewViewProps> = ({
                       <h3 className="text-base sm:text-lg font-bold text-[#f4f0ff] mt-3 font-display">
                         {exam.title}
                       </h3>
-                      <p className="text-xs text-[#a8a6b7] mt-1.5 leading-relaxed line-clamp-3">
-                        {exam.description}
-                      </p>
 
                       <div className="mt-4 rounded-xl bg-[#10093a]/60 p-3 border border-[#9382ff]/10">
                         <span className="text-[10px] font-mono text-[#918ea0] uppercase block">

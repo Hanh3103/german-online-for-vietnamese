@@ -87,7 +87,6 @@ export interface ExamDocument {
   issue?: string;
   page?: string;
   title: string;
-  description: string;
   level: 'a1' | 'a2' | 'b1' | 'b2';
   badge?: 'A1' | 'A2' | 'B1' | 'B2';
   durationMinutes?: number;
@@ -112,7 +111,6 @@ export interface ExamViewModel {
   contentType?: ExamContentType;
   badge: 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
   level: 'a1' | 'a2' | 'b1' | 'b2' | 'c1';
-  description: string;
   durationMinutes: number;
   questionsCount: number;
   status: 'in-progress' | 'completed' | 'not-started';
@@ -121,6 +119,7 @@ export interface ExamViewModel {
   totalQuestions?: number;
   scoreAchieved?: number;
   maxScore?: number;
+  lastMode?: 'timed' | 'practice';
   saved: boolean;
   savedDate?: string;
   targetScoreText: string;
@@ -169,7 +168,6 @@ export interface HearingLesson {
   id: string;
   level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
   title: string;
-  description: string;
   duration: string;
   questionsCount: number;
   type: 'VIDEO' | 'AUDIO';

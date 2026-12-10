@@ -11,9 +11,7 @@ export type ItemType =
   | 'fill-in'
   | 'writing'
   | 'speaking';
-export type ExamFormat = 'full-simulation' | 'section-practice' | 'mini-test';
-export type ExamTimingKind = 'countdown' | 'audio-paced' | 'per-task';
-export type LessonTrack = 'practice' | 'vocabulary' | 'grammar' | 'culture';
+export type LessonTrack = 'practice' | 'vocabulary' | 'grammar';
 
 export interface CatalogBase {
   id: string;
@@ -21,9 +19,6 @@ export interface CatalogBase {
   kind: ContentKind;
   level: Level;
   title: string;
-  description: LocalizedText;
-  cardNote?: LocalizedText;
-  cover?: { imageUrl?: string };
   availableModes: ContentMode[];
   defaultMode: ContentMode;
   isProOnly: boolean;
@@ -88,11 +83,7 @@ export interface ExamDoc extends CatalogBase {
   kind: 'exam';
   skill: Skill;
   provider: Provider;
-  examNumber: number;
-  setId?: string;
-  format: ExamFormat;
   timing: {
-    kind: ExamTimingKind;
     durationMinutes: number;
     allowPause: boolean;
     navigation: 'free' | 'sequential';
@@ -118,8 +109,6 @@ export interface ExamFrontendView {
   kind: 'exam';
   level: Level;
   title: string;
-  description: LocalizedText;
-  cardNote?: LocalizedText;
   skill: Skill;
   provider: Provider;
   durationMinutes: number;
@@ -183,11 +172,9 @@ export interface AttemptView {
 
 export interface LessonDoc extends CatalogBase {
   kind: 'lesson';
-  theme?: string;
+  theme: string;
   skill?: Skill;
   track: LessonTrack;
-  order: number;
-  unitId?: string;
   estimatedMinutes: number;
   stats: {
     blockCount: number;
@@ -199,9 +186,7 @@ export interface LessonDoc extends CatalogBase {
 
 export interface TipDoc extends CatalogBase {
   kind: 'tip';
-  theme?: string;
   skill?: Skill;
-  order: number;
   estimatedMinutes: number;
   stats: {
     blockCount: number;
@@ -222,6 +207,7 @@ export interface UserContentStateView {
   status: 'not-started' | 'in-progress' | 'completed';
   progress?: { done: number; total: number; percentage: number };
   lastScore?: { raw: number; max: number; percentage: number };
+  lastMode?: ContentMode;
   saved: boolean;
   savedAt?: string;
   lastBlockIndex?: number;

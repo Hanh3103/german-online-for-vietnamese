@@ -60,7 +60,7 @@ export const SavedExamsView: React.FC<SavedExamsViewProps> = ({
                     {lesson.skill ?? 'lesson'} · {lesson.level}
                   </span>
                   <h3 className="mt-2 font-bold text-[#f4f0ff]">{lesson.title}</h3>
-                  <p className="mt-1 text-sm text-[#a8a6b7]">{lesson.description.vi}</p>
+
                 </div>
                 <button type="button" onClick={() => onToggleLessonBookmark(lesson.id)} className="text-[#9382ff]" aria-label="Bỏ lưu bài học">
                   <Bookmark className="h-4 w-4" fill="currentColor" />

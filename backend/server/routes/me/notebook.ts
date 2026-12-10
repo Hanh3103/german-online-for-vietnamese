@@ -3,7 +3,7 @@ import type { VocabSource } from '@tiengduc/api-contracts';
 import type { UserVocabDoc } from '../../models/content.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { db } from '../../firebase.js';
-import { getVocabEntries } from '../../services/vocabIndex.js';
+import { getVocabEntries, invalidateVocabIndex } from '../../services/vocabIndex.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -38,10 +38,25 @@ notebookRouter.get('/notebook', async (req, res) => {
     }
     const snapshot = await db.collection('user_vocab')
       .where('userId', '==', req.uid)
-      .orderBy('savedAt', 'desc')
       .get();
     const entries = await getVocabEntries();
     const entriesById = new Map(entries.map((entry) => [entry.id, entry]));
+
+    const missingIds = [...new Set(snapshot.docs
+      .map((doc) => (doc.data() as UserVocabDoc).entryId)
+      .filter((id) => typeof id === 'string' && !entriesById.has(id)))];
+    if (missingIds.length > 0) {
+      const missingDocs = await Promise.all(
+        missingIds.map((id) => db.collection('vocab_entries').doc(id).get())
+      );
+      for (const doc of missingDocs) {
+        if (!doc.exists) continue;
+        const data = doc.data() as Record<string, unknown>;
+        if (data.deprecated === true) continue;
+        entriesById.set(doc.id, { ...(data as any), id: doc.id });
+      }
+    }
+
     const query = typeof req.query.q === 'string' ? normalize(req.query.q) : '';
     const level = typeof req.query.level === 'string' ? req.query.level.toLowerCase() : '';
     const pos = typeof req.query.pos === 'string' ? req.query.pos.toLowerCase() : '';
@@ -84,6 +99,61 @@ notebookRouter.get('/notebook/ids', async (req, res) => {
   } catch (error) {
     console.error('[GET /api/vocab/notebook/ids]', error);
     res.status(500).json({ error: 'Failed to fetch saved vocabulary ids' });
+  }
+});
+
+notebookRouter.post('/notebook/custom', async (req, res) => {
+  try {
+    const lemma = typeof req.body?.lemma === 'string' ? req.body.lemma.trim() : '';
+    const meaningVi = typeof req.body?.meaningVi === 'string' ? req.body.meaningVi.trim() : '';
+    if (!lemma || !meaningVi) {
+      res.status(400).json({ error: 'lemma and meaningVi are required' });
+      return;
+    }
+    const source = req.body?.source === undefined ? undefined : validSource(req.body.source);
+    if (req.body?.source !== undefined && !source) {
+      res.status(400).json({ error: 'source is invalid' });
+      return;
+    }
+    const normalized = lemma.toLocaleLowerCase('de-DE').replace(/[^a-z0-9äöüß]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'word';
+    const entryId = `custom_${normalized}`;
+    const entryRef = db.collection('vocab_entries').doc(entryId);
+    const entrySnap = await entryRef.get();
+    if (!entrySnap.exists) {
+      await entryRef.set({
+        id: entryId,
+        lemma,
+        forms: [],
+        pos: 'unknown',
+        meaning: { vi: meaningVi },
+        level: 'b1',
+        topics: ['custom'],
+        examples: [],
+        deprecated: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+      invalidateVocabIndex();
+    }
+
+    const ref = db.collection('user_vocab').doc(`${req.uid}_${entryId}`);
+    const snapshot = await ref.get();
+    const current = snapshot.data() as UserVocabDoc | undefined;
+    const sources = [...(current?.sources ?? [])];
+    if (source && !sources.some((item) => item.contentId === source.contentId && item.stimulusId === source.stimulusId)) {
+      sources.push(source);
+    }
+    const saved: UserVocabDoc = {
+      userId: req.uid!,
+      entryId,
+      sources,
+      savedAt: current?.savedAt ?? new Date().toISOString(),
+    };
+    await ref.set(saved);
+    res.status(snapshot.exists ? 200 : 201).json({ entryId, lemma, meaningVi, savedAt: saved.savedAt, sources: saved.sources });
+  } catch (error) {
+    console.error('[POST /api/vocab/notebook/custom]', error);
+    res.status(500).json({ error: 'Failed to save custom vocabulary entry' });
   }
 });
 

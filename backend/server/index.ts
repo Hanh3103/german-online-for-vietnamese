@@ -87,5 +87,5 @@ app.use((err: Error & { status?: number }, _req: express.Request, res: express.R
 });
 
 app.listen(PORT, () => {
-  console.log(`✅ API server running on http://localhost:${PORT}`);
+  console.log(`API server running on http://localhost:${PORT}`);
 });

@@ -33,6 +33,7 @@ interface WordLookupModalProps {
   isHighlighted?: boolean;
   currentColor?: string;
   anchorRect?: AnchorPosition | null;
+  canSave?: boolean;
 }
 
 export const WordLookupModal: React.FC<WordLookupModalProps> = ({
@@ -46,6 +47,7 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
   isHighlighted = false,
   currentColor = '#9382ff',
   anchorRect,
+  canSave = true,
 }) => {
   const [selectedHighlightColor, setSelectedHighlightColor] = useState(currentColor);
   const [saved, setSaved] = useState(isAlreadySaved);
@@ -153,7 +155,7 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
           boxShadow:
             'inset 0 0 24px rgba(147, 130, 255, 0.08), 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 20px rgba(80, 70, 228, 0.25)',
         }}
-        className="fixed z-50 bg-[#0b0622] rounded-2xl p-4 sm:p-5 shadow-2xl border border-[#9382ff]/35 text-[#a8a6b7] transition-all duration-200 select-none animate-toast"
+        className="fixed z-50 bg-[#0b0622] rounded-2xl p-4 sm:p-5 shadow-2xl border border-[#9382ff]/35 text-[#a8a6b7] transition-all duration-200 select-none animate-fade-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Caret / Pointer Arrow */}
@@ -174,7 +176,7 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
         <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#9382ff]/15">
           <div className="flex items-center gap-2.5">
             <span className="text-[10px] font-mono font-bold tracking-widest uppercase text-[#918ea0]">
-              HIGHLIGHT:
+              GẠCH CHÂN:
             </span>
             <div className="flex items-center gap-2">
               {highlightColors.map((color) => {
@@ -189,7 +191,7 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
                         : 'hover:scale-110 opacity-75 hover:opacity-100'
                     }`}
                     style={{ backgroundColor: color.hex }}
-                    title={`Đánh dấu màu ${color.label}`}
+                    title={`Gạch chân màu ${color.label}`}
                     type="button"
                   />
                 );
@@ -199,9 +201,9 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
                   type="button"
                   onClick={onRemoveHighlight}
                   className="text-[10px] text-rose-400 hover:text-rose-300 font-mono ml-1.5 transition-colors cursor-pointer"
-                  title="Xóa đánh dấu highlight cho đoạn này"
+                  title="Xóa gạch chân cho đoạn này"
                 >
-                  Bỏ màu
+                  Bỏ gạch chân
                 </button>
               )}
             </div>
@@ -307,13 +309,16 @@ export const WordLookupModal: React.FC<WordLookupModalProps> = ({
 
           <button
             onClick={handleSave}
-            disabled={saved}
+            disabled={saved || !canSave}
             className={`flex-1 py-2 px-3 rounded-[5px] text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-lg ${
               saved
                 ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 cursor-default'
-                : 'bg-gradient-to-r from-[#5046e4] to-[#9382ff] hover:opacity-95 text-white shadow-[0_0_15px_rgba(147,130,255,0.4)]'
+                : !canSave
+                  ? 'bg-[#2a2550] text-[#918ea0] border border-[#9382ff]/15 cursor-not-allowed'
+                  : 'bg-gradient-to-r from-[#5046e4] to-[#9382ff] hover:opacity-95 text-white shadow-[0_0_15px_rgba(147,130,255,0.4)]'
             }`}
             type="button"
+            title={!canSave ? 'Chỉ tra nghĩa ở chế độ Luyện tập tự do' : undefined}
           >
             {saved ? (
               <>

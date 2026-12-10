@@ -15,6 +15,7 @@ import type {
   AdminExamBundle,
   AdminKind,
   AdminLessonBundle,
+  AdminTipBundle,
 } from './types';
 
 type PreviewState = { kind: AdminKind; bundle: AdminBundle } | null;
@@ -35,8 +36,6 @@ function toExamView(exam: ExamDoc): ExamFrontendView {
     kind: 'exam',
     level: exam.level,
     title: exam.title,
-    description: exam.description,
-    ...(exam.cardNote ? { cardNote: exam.cardNote } : {}),
     skill: exam.skill,
     provider: exam.provider,
     durationMinutes: exam.timing.durationMinutes,
@@ -156,11 +155,12 @@ export function AdminApp() {
     setLoading(true);
     setError('');
     try {
-      const [exams, lessons] = await Promise.all([
+      const [exams, lessons, tipps] = await Promise.all([
         listAdminContent('exam'),
         listAdminContent('lesson'),
+        listAdminContent('tip'),
       ]);
-      setItems([...exams, ...lessons]);
+      setItems([...exams, ...lessons, ...tipps]);
     } catch (reason) {
       setItems([]);
       setError(errorMessage(reason));
@@ -246,12 +246,12 @@ export function AdminApp() {
     );
   }
 
-  if (preview?.kind === 'lesson') {
-    const bundle = preview.bundle as AdminLessonBundle;
-    const itemsById = new Map(lessonItems(bundle).map((item) => [item.id, item]));
+  if (preview?.kind === 'lesson' || preview?.kind === 'tip') {
+    const bundle = preview.bundle as AdminLessonBundle | AdminTipBundle;
+    const itemsById = new Map(lessonItems(bundle as AdminLessonBundle).map((item) => [item.id, item]));
     return (
       <LessonViewer
-        lesson={{ ...bundle.catalog, user: null }}
+        lesson={{ ...(bundle.catalog as AdminLessonBundle['catalog']), user: null }}
         blocks={bundle.content.blocks}
         glossary={{}}
         preview
@@ -346,7 +346,15 @@ export function AdminApp() {
             items={items}
             preset={formPreset}
             onPreview={(kind, bundle) => setPreview({ kind, bundle })}
-            onSaved={load}
+            onSaved={() => {
+              void load();
+              setTab('content');
+              setFormPreset(null);
+            }}
+            onCancel={() => {
+              setTab('content');
+              setFormPreset(null);
+            }}
             onNotice={setNotice}
           />
         )}
